@@ -139,7 +139,7 @@ function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz
 const ENV=process.env,TOKEN=ENV.TELEGRAM_BOT_TOKEN||ENV.TELEGRAM_TOKEN||ENV.BOT_TOKEN||'',CHAT=ENV.TELEGRAM_CHAT_ID||ENV.CHAT_ID||'',TD=ENV.TWELVEDATA_KEY||'',LOOP=!!ENV.LOOP,MURL=ENV.MEMBERS_URL||'',MKEY=ENV.MEMBERS_KEY||'';
 const FXE=+(ENV.FX_EVERY||4),FXMS=+(ENV.FX_MINUTES||20)*60000;   // forex: every 4th 5-minute run (about 20 min) keeps the free Twelve Data limit
 const CRYPTO=['BTC','ETH','BNB','SOL','XRP','ADA','DOGE','TRX','AVAX','LINK'],FX=['XAU/USD','EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD','EUR/JPY','GBP/JPY'];
-const PAIRS=[];   // PAIR FILTER: list the pairs you want, e.g. ['BTC/USD','ETH/USD','XAU/USD','EUR/USD']. Empty or ['All'] = every pair. A "pairs" list in config.json overrides this.
+const PAIRS=["XAU/USD","EUR/USD",GBP/USD","USD/JPY",USD/CHF"];   // PAIR FILTER: list the pairs you want, e.g. ['BTC/USD','ETH/USD','XAU/USD','EUR/USD']. Empty or ['All'] = every pair. A "pairs" list in config.json overrides this.
 const pairKey=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
 function wanted(cfg){let L=cfg.pairs!=null?cfg.pairs:PAIRS;if(typeof L=='string')L=L.split(/[,;\s]+/);L=(L||[]).map(pairKey).filter(Boolean);return !L.length||L.includes('ALL')?null:new Set(L)}
 const isWanted=(w,S)=>{if(!S)return true;const n=pairKey(w.symbol);return S.has(n)||S.has(n.replace(/USD$/,''))};   // BTC, BTCUSD and BTC/USD all match
