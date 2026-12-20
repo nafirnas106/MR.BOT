@@ -9,6 +9,7 @@ const f=v=>v.toFixed(v>=100?2:v>=1?4:v>=.01?6:8);
 const tm=t=>{const s=new Date(t*1000).toISOString();return s.slice(8,10)+'/'+s.slice(5,7)+' '+s.slice(11,16)+' UTC'};
 const tdT=s=>Date.parse((s.length==10?s+'T00:00:00':s.replace(' ','T'))+'Z')/1000;
 // ---------- indicator code copied from the app ----------
+
 const $=id=>document.getElementById(id);
 const ema=(a,n)=>{const k=2/(n+1);let p=a[0];return a.map((v,i)=>i?(p=v*k+p*(1-k)):v)};
 const rsi=(c,n)=>{let g=0,l=0;return c.map((v,i)=>{if(!i)return 50;const d=v-c[i-1],u=Math.max(d,0),w=Math.max(-d,0);if(i<=n){g+=u/n;l+=w/n}else{g=(g*(n-1)+u)/n;l=(l*(n-1)+w)/n}return l?100-100/(1+g/l):100})};
@@ -50,7 +51,7 @@ function klZones(H,j,p){
     if(inv){if(p.kIFVG){const z={t:'IFVG',kind:'B',bot,top,i:x.i0};let ok=true;for(let q=k+1;q<=j-1;q++)if(H[q].c<bot)ok=false;if(ok)Z.push(z)}}
     else if(p.kFVG)Z.push({t:'FVG',kind:'S',bot,top,i:x.i0})}}}
  return Z}
-const KLP={klLook:30,kOHP:1,kOLP:1,kRB:1,kOB:1,kFVG:1,kIFVG:1,kBB:1};
+const KLP={klLook:30,kOHP:1,kOLP:1,kRB:1,kOB:1,kFVG:1,kIFVG:0,kBB:1};   // IFVG is not a valid CRT key level (CRT key level: FVG valid, IFVG invalid)
 function klPick(H,j,ref,b,ex,en,c2c,tl){if(j<3)return null;const rng=ref.h-ref.l,tol=(tl||0)/100*rng;let kz=null;
  for(const z of klZones(H,j,KLP)){const sl=z.top==z.bot?.3*rng:.1*(z.top-z.bot);
   if(Math.min(z.top,ref.h)-Math.max(z.bot,ref.l)>.1*rng)continue;          // CRT candle inside the key level: not taken
@@ -111,7 +112,7 @@ function crtCalc(d,p){
   s.meta={ref,lv,tp,rr,cs:c2.i0,bars:Math.round(hs/bs),kz,soup,run,m3,ts:[t0(j2-1),t0(j2),t0(j2)+hs]};
   st.done=true;live.push(s);S.push(s)}
  return{lines:[],sigs:S,marks:M}}
-const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],['timeSet','4H candle times, New York (UTC-4): A = 1am 5am 9am, B = 1pm 5pm 9pm, AB = both, off = any time','A',['A','B','AB','off']],['needTBS','Turtle Body Soup: a candle body must close beyond the CRT level during the sweep',true],['maxRun','Skip when the sweep went further than this % of the CRT range (big wick = move exhausted). 0 = off',35],['needKey','Take a trade only when the raid touched a key level',true],['kTol','Key level touch: a wick that stops within this % of the CRT range of the key level still counts as a touch (0 = it must reach inside)',10],['fastEntry','Faster entry: also enter when a candle body closes back beyond the TBS candle extreme (Model #1 closing level), not only on the CISD',true],['ny','Use New York time and switch automatically between summer and winter time',true],['off','Candle alignment offset in hours (only when New York time is off; 3 = 4H candles start at 01, 05, 09, 13, 17, 21 UTC)',3],['style','Chart colours: plain = black and white like the reference pictures, color = the earlier coloured look','plain',['plain','color']],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
+const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],['timeSet','4H candle times, New York (UTC-4): A = 1am 5am 9am, B = 1pm 5pm 9pm, AB = both, off = any time','A',['A','B','AB','off']],['needTBS','Turtle Body Soup: a candle body must close beyond the CRT level during the sweep',true],['maxRun','Skip when the sweep went further than this % of the CRT range (big wick = move exhausted). 0 = off',35],['needKey','Take a trade only when the raid touched a key level',true],['kTol','Key level touch: a wick that stops within this % of the CRT range of the key level still counts as a touch (0 = it must reach inside)',0],['fastEntry','Faster entry: also enter when a candle body closes back beyond the TBS candle extreme (Model #1 closing level), not only on the CISD',true],['ny','Use New York time and switch automatically between summer and winter time',true],['off','Candle alignment offset in hours (only when New York time is off; 3 = 4H candles start at 01, 05, 09, 13, 17, 21 UTC)',3],['style','Chart colours: plain = black and white like the reference pictures, color = the earlier coloured look','plain',['plain','color']],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
 
 
 const pipSz=(si=SYM)=>{const n=SYMS[si][0];return n.startsWith('XAU')?.1:n.startsWith('XAG')?.01:n.includes('JPY')?.01:SYMS[si][3]=='Forex'?.0001:1};
@@ -138,7 +139,7 @@ function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz
 const ENV=process.env,TOKEN=ENV.TELEGRAM_BOT_TOKEN||ENV.TELEGRAM_TOKEN||ENV.BOT_TOKEN||'',CHAT=ENV.TELEGRAM_CHAT_ID||ENV.CHAT_ID||'',TD=ENV.TWELVEDATA_KEY||'',LOOP=!!ENV.LOOP,MURL=ENV.MEMBERS_URL||'',MKEY=ENV.MEMBERS_KEY||'';
 const FXE=+(ENV.FX_EVERY||4),FXMS=+(ENV.FX_MINUTES||20)*60000;   // forex: every 4th 5-minute run (about 20 min) keeps the free Twelve Data limit
 const CRYPTO=['BTC','ETH','BNB','SOL','XRP','ADA','DOGE','TRX','AVAX','LINK'],FX=['XAU/USD','EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD','EUR/JPY','GBP/JPY'];
-const PAIRS=["XAU/USD","EUR/USD","GBP/USD","USD/JPY","USD/CHF"];   // PAIR FILTER: list the pairs you want, e.g. ['BTC/USD','ETH/USD','XAU/USD','EUR/USD']. Empty or ['All'] = every pair. A "pairs" list in config.json overrides this.
+const PAIRS=[];   // PAIR FILTER: list the pairs you want, e.g. ['BTC/USD','ETH/USD','XAU/USD','EUR/USD']. Empty or ['All'] = every pair. A "pairs" list in config.json overrides this.
 const pairKey=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
 function wanted(cfg){let L=cfg.pairs!=null?cfg.pairs:PAIRS;if(typeof L=='string')L=L.split(/[,;\s]+/);L=(L||[]).map(pairKey).filter(Boolean);return !L.length||L.includes('ALL')?null:new Set(L)}
 const isWanted=(w,S)=>{if(!S)return true;const n=pairKey(w.symbol);return S.has(n)||S.has(n.replace(/USD$/,''))};   // BTC, BTCUSD and BTC/USD all match
@@ -147,7 +148,7 @@ const TDI={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','1h':'1h','4h':'4
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),MEM={},NOSTART=new Set();
 const readJ=(p,d)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return d}};
 function config(){const c=readJ('config.json',null);if(c&&Array.isArray(c.watches)&&c.watches.length)return c;
- const mk=(sym,src)=>({name:sym.replace('/','')+'-crt',symbol:sym,source:src,tf:'5m',indicator:'crt',params:{...DP,htfMin:120}});
+ const mk=(sym,src)=>({name:sym.replace('/','')+'-crt',symbol:sym,source:src,tf:'15m',indicator:'crt',params:{...DP}});
  return{breakEvenAfterTP1:true,maxAgeCandles:3,watches:[...CRYPTO.map(x=>mk(x+'/USD','binance')),...FX.map(x=>mk(x,'twelvedata'))]}}
 const ST=readJ('state.json',{sent:{},err:0});ST.sent=ST.sent||{};
 let LAST=fs.existsSync('state.json')?fs.readFileSync('state.json','utf8'):'';
@@ -194,5 +195,5 @@ async function pass(){const cfg=config(),PS=wanted(cfg),W=(cfg.watches||[]).filt
  if(errs.length&&Date.now()-(ST.err||0)>36e5){ST.err=Date.now();save();await post(CHAT,'⚠️ Signal bot problem:\n'+errs.slice(0,6).join('\n'))}
  if(NOSTART.size&&CHAT&&Date.now()-(ST.nostart||0)>864e5){ST.nostart=Date.now();save();await post(CHAT,'ℹ️ These paid members have not pressed START in this bot yet (or blocked it): '+[...NOSTART].join(', '))}NOSTART.clear();
  console.log(new Date().toISOString(),'pass done,',W.length,'pairs,',errs.length,'errors')}
-module.exports={pass,analyse,ST};
+module.exports={pass,analyse,ST,CRT,DP};
 if(require.main===module){(async()=>{if(LOOP){for(;;){try{await pass()}catch(e){console.log(e)}await sleep(6e4)}}else await pass()})()}
