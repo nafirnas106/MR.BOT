@@ -1,6 +1,6 @@
 // bot.js - 24/7 signal bot. Same CRT + key level code as the app, so signals are identical.
 // Runs on GitHub Actions (one pass every 5 minutes) or on any always-on machine with LOOP=1 (every minute).
-// Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TWELVEDATA_KEY. Settings: config.json (the app's "Send settings" writes it).
+// Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, TWELVEDATA_KEY. Optional (paid members get the signals in their own chat): MEMBERS_URL, MEMBERS_KEY. Settings: config.json (the app's "Send settings" writes it).
 'use strict';
 const fs=require('fs');
 global.window=global;global.document={getElementById:()=>({})};
@@ -52,59 +52,78 @@ function klZones(H,j,p){
     else if(p.kFVG)Z.push({t:'FVG',kind:'S',bot,top,i:x.i0})}}}
  return Z}
 const KLP={klLook:30,kOHP:1,kOLP:1,kRB:1,kOB:1,kFVG:1,kIFVG:1,kBB:1};
-function klPick(H,j,ref,b,ex){if(j<3)return null;const rng=ref.h-ref.l;let kz=null;
+function klPick(H,j,ref,b,ex,en,c2c){if(j<3)return null;const rng=ref.h-ref.l;let kz=null;
  for(const z of klZones(H,j,KLP)){const sl=z.top==z.bot?.3*rng:.1*(z.top-z.bot);
+  if(Math.min(z.top,ref.h)-Math.max(z.bot,ref.l)>.1*rng)continue;          // CRT candle inside the key level: not taken
+  if(b?!(en>z.top&&c2c>z.top):!(en<z.bot&&c2c<z.bot))continue;               // wick only: entry and candle 2 must be back outside the key level
   if(b){if(z.kind=='B'&&z.bot<=ref.l+.1*rng&&ex<=z.top&&ex>=z.bot-sl&&(!kz||z.top>kz.top))kz=z}
   else if(z.kind=='S'&&z.top>=ref.h-.1*rng&&ex>=z.bot&&ex<=z.top+sl&&(!kz||z.bot<kz.bot))kz=z}
  return kz}
+const _dst={};
+function nyO(t){const y=new Date(t*1000).getUTCFullYear();let r=_dst[y];   // New York is UTC-4 in summer, UTC-5 in winter (US rule: 2nd Sunday of March to 1st Sunday of November, 02:00)
+ if(!r){const sun=(mo,n)=>{const f=new Date(Date.UTC(y,mo,1)).getUTCDay();return 1+(7-f)%7+(n-1)*7};r=_dst[y]=[Date.UTC(y,2,sun(2,2),7)/1000,Date.UTC(y,10,sun(10,1),6)/1000]}
+ return t>=r[0]&&t<r[1]?4:5}
+const nyh=t=>{const h=nyHour(t,P.crt||{});return (h%12||12)+(h<12?' AM':' PM')};
+const nyOf=(p,t)=>p.ny!==false?nyO(t):4,offAt=(p,t)=>(p.ny!==false?(4-((1+nyO(t))%4))%4:(p.off||0))*3600,nyHour=(t,p)=>((Math.floor(t/3600)-nyOf(p,t))%24+24)%24;
 function crtCalc(d,p){
  const n=d.length,S=[],M=[],bs=n>1?d[1].time-d[0].time:300,hs=p.htfMin*60;
  if(n<10||bs*4>hs)return{lines:[],sigs:S,marks:M,note:'The chart timeframe must be at most a quarter of the high timeframe'};
- const H=[],hi=new Array(n),need=Math.floor(hs/bs*.9),lab=crtHl(p.htfMin);
- for(let i=0;i<n;i++){const k=Math.floor((d[i].time+(p.off||0)*3600)/hs);let h=H[H.length-1];
-  if(!h||h.k!=k){h={k,i0:i,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close,cnt:0};H.push(h)}
+ const H=[],hi=new Array(n),need=Math.floor(hs/bs*.9),lab=crtHl(p.htfMin),m3=true;
+ for(let i=0;i<n;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=H[H.length-1];
+  if(!h||h.k!=k){h={k,t0:k*hs-o3,i0:i,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close,cnt:0};H.push(h)}
   h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close;h.cnt++;hi[i]=H.length-1}
- let live=[],cur=-1,st=null;
+ const t0=q=>H[q].t0,hr=q=>nyHour(H[q].t0,p),
+  tsOn=p.htfMin==240&&p.timeSet&&p.timeSet!='off',tsOk=q=>!tsOn||(p.timeSet.includes('A')&&hr(q)==5)||(p.timeSet.includes('B')&&hr(q)==17);
+ const mkSt=j=>({hi:-Infinity,lo:Infinity,rsD:-1,rsU:-1,done:false,bear:null,bull:null,j,ref:j>0&&H[j-1].cnt>=need?H[j-1]:null});
+ const upd=(s,c,i)=>{s.hi=Math.max(s.hi,c.high);s.lo=Math.min(s.lo,c.low);
+  if(c.close<c.open){if(s.bear&&s.bear.e==i-1)s.bear.e=i;else s.bear={open:c.open,s:i,e:i}}
+  if(c.close>c.open){if(s.bull&&s.bull.e==i-1)s.bull.e=i;else s.bull={open:c.open,s:i,e:i}}
+  if(s.ref){if(s.rsD<0&&c.low<s.ref.l)s.rsD=i;if(s.rsU<0&&c.high>s.ref.h)s.rsU=i}};
+ let live=[],cur=-1,A=null,B=null;
  for(let i=0;i<n;i++){
   const c=d[i],j=hi[i];
   live=live.filter(s=>!step(s,c,i));
-  if(j!=cur){cur=j;st={hi:-Infinity,lo:Infinity,rsD:-1,rsU:-1,done:false,bear:null,bull:null,ref:j>0&&H[j-1].cnt>=need?H[j-1]:null}}
-  st.hi=Math.max(st.hi,c.high);st.lo=Math.min(st.lo,c.low);
-  const ref=st.ref;
-  if(c.close<c.open){if(st.bear&&st.bear.e==i-1)st.bear.e=i;else st.bear={open:c.open,s:i,e:i}}
-  if(c.close>c.open){if(st.bull&&st.bull.e==i-1)st.bull.e=i;else st.bull={open:c.open,s:i,e:i}}
-  if(!ref)continue;
-  if(st.rsD<0&&c.low<ref.l)st.rsD=i;
-  if(st.rsU<0&&c.high>ref.h)st.rsU=i;
+  if(j!=cur){cur=j;B=A;A=mkSt(j)}          // A: this candle as the sweep candle. B: the candle before it, still being followed in candle 3
+  upd(A,c,i);if(B)upd(B,c,i);
+  const st=m3?B:A;
+  if(!st||!st.ref||st.done)continue;
+  const ref=st.ref,j2=st.j,c2=H[j2];
   const raidD=st.lo<ref.l,raidU=st.hi>ref.h;
-  if(st.done||raidD==raidU)continue;
+  if(raidD==raidU)continue;
+  if(!tsOk(j2))continue;                    // 1am / 5am / 9am New York (or 1pm / 5pm / 9pm)
+  if(m3){if(!(c2.k-H[j2-1].k===1&&H[cur].k-c2.k===1&&c2.cnt>=need))continue;   // three 4H candles in a row, candle 2 finished
+   if(!(c2.c>=ref.l&&c2.c<=ref.h))continue}                                      // candle 2 closed back inside candle 1
   let side=null,en=c.close,sl,tp,lv;
   if(raidD&&p.useBuy&&st.bear&&st.bear.e<i&&st.bear.e>=st.rsD&&c.close>st.bear.open&&c.close>ref.l){side='BUY';sl=p.slMode=='pct'?en*(1-p.slPct/100):st.lo*(1-p.slBuf/100);tp=ref.h;lv=st.bear}
   if(raidU&&p.useSell&&st.bull&&st.bull.e<i&&st.bull.e>=st.rsU&&c.close<st.bull.open&&c.close<ref.h){side='SELL';sl=p.slMode=='pct'?en*(1+p.slPct/100):st.hi*(1+p.slBuf/100);tp=ref.l;lv=st.bull}
   if(!side)continue;
   const b=side=='BUY',rr=(b?tp-en:en-tp)/Math.abs(en-sl);
   if(!(rr>0)||rr<p.minRR)continue;
-  const kz=klPick(H,j,ref,b,b?st.lo:st.hi);if(p.needKey!==false&&!kz)continue;
+  const ex=b?st.lo:st.hi,kz=klPick(H,j2,ref,b,ex,en,c2.c);if(p.needKey!==false&&!kz)continue;
+  const run=(b?ref.l-ex:ex-ref.h)/(ref.h-ref.l);if(p.maxRun>0&&run*100>p.maxRun)continue;   // big wick = move already exhausted: skip, wait for the next candle
+  let soup='TWS';for(let q=c2.i0;q<=i;q++)if(b?d[q].close<ref.l:d[q].close>ref.h){soup='TBS';break}
+  if(p.needTBS!==false&&soup!='TBS')continue;
   const rm=(b?(ref.h+ref.l)/2-en:en-(ref.h+ref.l)/2)/Math.abs(en-sl),s=mk(d,i,side,en,sl,p.tp1M=='mid'&&rm>0?Math.min(rm,rr):p.tp1R>0?Math.min(p.tp1R,rr):rr,rr);
   s.st='OPEN';s.txt=(b?'BUY':'SELL')+' | '+lab+' CRT + CISD';
-  s.why='Reason: '+lab+' CRT. Price raided the previous '+lab+' candle '+(b?'low':'high')+' and came back inside, then CISD confirmed on '+bs/60+'m. Target: '+lab+' '+(b?'CRH':'CRL')+'.';
-  s.meta={ref,lv,tp,rr,cs:H[j].i0,bars:Math.round(hs/bs),kz,soup:(()=>{for(let q=H[j].i0;q<=i;q++)if(b?d[q].close<ref.l:d[q].close>ref.h)return'TBS';return'TWS'})()};st.done=true;live.push(s);S.push(s)}
-
+  s.why='Reason: '+lab+' CRT. Candle 2 raided the '+lab+' candle 1 '+(b?'low':'high')+(m3?', closed back inside, and the entry came in candle 3':' and came back inside')+', CISD confirmed on '+bs/60+'m. Target: '+lab+' '+(b?'CRH':'CRL')+'.';
+  s.meta={ref,lv,tp,rr,cs:c2.i0,bars:Math.round(hs/bs),kz,soup,run,m3,ts:[t0(j2-1),t0(j2),t0(j2)+hs]};
+  st.done=true;live.push(s);S.push(s)}
  return{lines:[],sigs:S,marks:M}}
-const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',180],['needKey','Take a trade only when the raid touched a key level',true],['off','Candle alignment offset in hours (2 = broker day starts 22:00 UTC)',2],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
+const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],['timeSet','4H candle times, New York (UTC-4): A = 1am 5am 9am, B = 1pm 5pm 9pm, AB = both, off = any time','A',['A','B','AB','off']],['needTBS','Turtle Body Soup: a candle body must close beyond the CRT level during the sweep',true],['maxRun','Skip when the sweep went further than this % of the CRT range (big wick = move exhausted). 0 = off',35],['needKey','Take a trade only when the raid touched a key level',true],['ny','Use New York time and switch automatically between summer and winter time',true],['off','Candle alignment offset in hours (only when New York time is off; 3 = 4H candles start at 01, 05, 09, 13, 17, 21 UTC)',3],['style','Chart colours: plain = black and white like the reference pictures, color = the earlier coloured look','plain',['plain','color']],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
 
 
 const pipSz=(si=SYM)=>{const n=SYMS[si][0];return n.startsWith('XAU')?.1:n.startsWith('XAG')?.01:n.includes('JPY')?.01:SYMS[si][3]=='Forex'?.0001:1};
 function sigMsg(s,si,d){si=si==null?SYM:si;d=d||D;const b=s.side=='BUY',m=s.meta||{},pz=pipSz(si),pp=v=>SYMS[si][3]=='Crypto'?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips';
  return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+crtHl(P.crt.htfMin)+' CRT · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
 const KLT={FVG:'FVG: விலை வேகமாகச் சென்று விட்டுச் சென்ற இடைவெளி',IFVG:'IFVG: உடைந்த FVG எதிர்த் திசையில் தடை/ஆதரவாக மாறியது',OB:'Order Block: பெரிய ஆர்டர் இருந்த கேண்டில் பகுதி',BB:'Breaker Block: உடைந்த Order Block எதிர்த் திசை மண்டலமாக மாறியது',RB:'Rejection Block: நீண்ட திரி உள்ள கேண்டில், விலை நிராகரித்த இடம்',OHP:'OHP: பழைய உயர்வு எடுக்கப்பட்ட இடம்',OLP:'OLP: பழைய தாழ்வு எடுக்கப்பட்ட இடம்'};
-function whyMsg(s,si,d){si=si==null?SYM:si;const m=s.meta||{},b=s.side=='BUY',lab=crtHl(P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz;
+function whyMsg(s,si,d){si=si==null?SYM:si;const m=s.meta||{},b=s.side=='BUY',lab=crtHl(P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
  return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+')\n\n'
- +'1️⃣ '+lab+' CRT கேண்டில் வரம்பு அமைத்தது: உயர்வு '+f(r.h)+', தாழ்வு '+f(r.l)+'.\n'
- +'2️⃣ அடுத்த '+lab+' கேண்டில் வரம்பின் '+(b?'தாழ்வை':'உயர்வை')+' உடைத்து (sweep) liquidity எடுத்தது.\n'
- +'🐢 '+(m.soup=='TBS'?'TBS (Turtle Body Soup): கேண்டில் body வரம்புக்கு வெளியே மூடியது, பின் உள்ளே திரும்பியது.':'TWS (Turtle Wick Soup): திரி (wick) மட்டும் வரம்பை உடைத்தது, body வெளியே மூடவில்லை.')+'\n'+'3️⃣ விலை மீண்டும் வரம்புக்குள் திரும்பி '+TFN[TFI]+'-ல் CISD உறுதியானது → '+(b?'வாங்கலாம் (BUY)':'விற்கலாம் (SELL)')+'.\n'
+ +'1️⃣ கேண்டில் 1 ('+lab+', '+nyh(ts[0])+' NY): வரம்பு அமைத்தது - உயர்வு '+f(r.h)+', தாழ்வு '+f(r.l)+'.\n'
+ +'2️⃣ கேண்டில் 2 ('+nyh(ts[1])+'): வரம்பின் '+(b?'தாழ்வை':'உயர்வை')+' உடைத்து (sweep) liquidity எடுத்தது. Wick சிறியது ('+rp+'%), manipulation முடிந்தது'+(m.m3?', கேண்டில் வரம்புக்குள் மூடியது':'')+'.\n'
+ +'🐢 '+(m.soup=='TBS'?'TBS (Turtle Body Soup): கேண்டில் body வரம்புக்கு வெளியே மூடியது, பின் உள்ளே திரும்பியது.':'TWS (Turtle Wick Soup): திரி (wick) மட்டும் வரம்பை உடைத்தது, body வெளியே மூடவில்லை.')+'\n'
+ +'3️⃣ '+(m.m3?'கேண்டில் 3 ('+nyh(ts[2])+'): ':'')+'விலை வரம்புக்குள் திரும்பி '+TFN[TFI]+'-ல் CISD உறுதியானது → '+(b?'வாங்கலாம் (BUY)':'விற்கலாம் (SELL)')+'.\n'
  +'🎯 இலக்கு: '+lab+' CRT '+(b?'உயர்வு':'தாழ்வு')+' '+f(s.tp2)+'.\n'
- +(k?'🔑 Key level: '+KLT[k.t]+' ('+(k.bot==k.top?f(k.bot):f(k.bot)+' – '+f(k.top))+'). Sweep இந்த key level-ஐ தொட்டதால் ட்ரேட் எடுக்கப்பட்டது.':'🔑 Key level: எதுவும் இல்லை, CRT விதிகள் மட்டும் பூர்த்தியானது.')}
+ +(k?'🔑 Key level: '+KLT[k.t]+' ('+(k.bot==k.top?f(k.bot):f(k.bot)+' – '+f(k.top))+'). Sweep இந்த key level-ஐ தொட்டு திரும்பியதால் ட்ரேட் எடுக்கப்பட்டது.':'🔑 Key level: எதுவும் இல்லை, CRT விதிகள் மட்டும் பூர்த்தியானது.')}
 function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz=pipSz(si),cr=SYMS[si][3]=='Crypto',
  mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+crtHl(P.crt.htfMin)+' CRT';
  return st=='TP2'?'🎯 <b>TP2 hit</b> · '+h+'\n+'+mv(s.tp2)
@@ -114,12 +133,12 @@ function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz
  :'⚠️ <b>TP1 hit, then stopped</b> · '+h}
 
 // ---------- bot ----------
-const ENV=process.env,TOKEN=ENV.TELEGRAM_BOT_TOKEN||ENV.TELEGRAM_TOKEN||ENV.BOT_TOKEN||'',CHAT=ENV.TELEGRAM_CHAT_ID||ENV.CHAT_ID||'',TD=ENV.TWELVEDATA_KEY||'',LOOP=!!ENV.LOOP;
+const ENV=process.env,TOKEN=ENV.TELEGRAM_BOT_TOKEN||ENV.TELEGRAM_TOKEN||ENV.BOT_TOKEN||'',CHAT=ENV.TELEGRAM_CHAT_ID||ENV.CHAT_ID||'',TD=ENV.TWELVEDATA_KEY||'',LOOP=!!ENV.LOOP,MURL=ENV.MEMBERS_URL||'',MKEY=ENV.MEMBERS_KEY||'';
 const FXE=+(ENV.FX_EVERY||4),FXMS=+(ENV.FX_MINUTES||20)*60000;   // forex: every 4th 5-minute run (about 20 min) keeps the free Twelve Data limit
 const CRYPTO=['BTC','ETH','BNB','SOL','XRP','ADA','DOGE','TRX','AVAX','LINK'],FX=['XAU/USD','EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD','EUR/JPY','GBP/JPY'];
 const DP={};CRT.params.forEach(a=>{DP[a[0]]=a[2]});
 const TDI={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','1h':'1h','4h':'4h','1d':'1day'},TFL={'1m':'M1','5m':'M5','15m':'M15','30m':'M30','1h':'H1','4h':'H4','1d':'D1'};
-const sleep=ms=>new Promise(r=>setTimeout(r,ms)),MEM={};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms)),MEM={},NOSTART=new Set();
 const readJ=(p,d)=>{try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch(e){return d}};
 function config(){const c=readJ('config.json',null);if(c&&Array.isArray(c.watches)&&c.watches.length)return c;
  const mk=(sym,src)=>({name:sym.replace('/','')+'-crt',symbol:sym,source:src,tf:'5m',indicator:'crt',params:{...DP,htfMin:120}});
@@ -128,9 +147,19 @@ const ST=readJ('state.json',{sent:{},err:0});ST.sent=ST.sent||{};
 let LAST=fs.existsSync('state.json')?fs.readFileSync('state.json','utf8'):'';
 function save(){const ks=Object.keys(ST.sent);if(ks.length>400)ks.sort((a,b)=>ST.sent[a].ts-ST.sent[b].ts).slice(0,ks.length-400).forEach(k=>{delete ST.sent[k]});
  const s=JSON.stringify(ST,null,1);if(s!==LAST){fs.writeFileSync('state.json',s);LAST=s}}
-async function tg(text){if(!TOKEN||!CHAT){console.log('Telegram is not configured (token or chat id missing)');return false}
- try{const r=await fetch('https://api.telegram.org/bot'+TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:CHAT,text,parse_mode:'HTML',disable_web_page_preview:true})}),j=await r.json();if(!j.ok)throw new Error(j.description);return true}
- catch(e){console.log('Telegram error:',e.message);return false}}
+async function post(chat,text,prot){try{const r=await fetch('https://api.telegram.org/bot'+TOKEN+'/sendMessage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({chat_id:chat,text,parse_mode:'HTML',disable_web_page_preview:true,protect_content:!!prot})}),j=await r.json();return j.ok?{ok:true}:{ok:false,code:j.error_code,desc:j.description||'error'}}catch(e){return{ok:false,desc:e.message}}}
+let SUBS={ids:[],at:0};
+async function subscribers(){if(!MURL)return[];if(Date.now()-SUBS.at<45000)return SUBS.ids;   // paid members, read from the membership bot
+ try{const r=await fetch(MURL,{headers:{Authorization:'Bearer '+MKEY}}),j=await r.json();if(!Array.isArray(j.ids))throw new Error('unexpected reply');SUBS={ids:j.ids.map(String),at:Date.now()}}
+ catch(e){console.log('Members list error:',e.message);SUBS.at=Date.now()-30000}   // keep the last known list, try again in 15 s
+ return SUBS.ids}
+async function tg(text){if(!TOKEN){console.log('Telegram is not configured (token missing)');return false}
+ let ok=false;
+ if(CHAT){const r=await post(CHAT,text);ok=r.ok;if(!r.ok)console.log('Telegram error:',r.desc)}
+ for(const id of (await subscribers()).filter(x=>x!==String(CHAT))){const r=await post(id,text,true);   // protected: members cannot forward or save the signal
+  if(r.ok){if(!CHAT)ok=true}else if(r.code==403||/blocked|initiate|deactivated|not found/i.test(r.desc||''))NOSTART.add(id);else console.log('Send to',id,'failed:',r.desc);
+  await sleep(60)}
+ return ok}
 async function candles(w){let d;
  if(w.source=='binance'){const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+w.symbol.split('/')[0]+'USDT&interval='+w.tf+'&limit=1000'),a=await r.json();if(!Array.isArray(a))throw new Error('Binance: '+(a.msg||r.status));
   d=a.map(x=>({time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]}))}
@@ -156,7 +185,8 @@ async function pass(){const cfg=config(),W=(cfg.watches||[]).filter(w=>!w.indica
     else if(o.kind=='res'&&ok)ST.sent[o.k]={st:o.st,ts:Date.now()}}}
   catch(e){errs.push(w.name+': '+e.message)}}
  save();
- if(errs.length&&Date.now()-(ST.err||0)>36e5){ST.err=Date.now();save();await tg('⚠️ Signal bot problem:\n'+errs.slice(0,6).join('\n'))}
+ if(errs.length&&Date.now()-(ST.err||0)>36e5){ST.err=Date.now();save();await post(CHAT,'⚠️ Signal bot problem:\n'+errs.slice(0,6).join('\n'))}
+ if(NOSTART.size&&CHAT&&Date.now()-(ST.nostart||0)>864e5){ST.nostart=Date.now();save();await post(CHAT,'ℹ️ These paid members have not pressed START in this bot yet (or blocked it): '+[...NOSTART].join(', '))}NOSTART.clear();
  console.log(new Date().toISOString(),'pass done,',W.length,'pairs,',errs.length,'errors')}
 module.exports={pass,analyse,ST};
 if(require.main===module){(async()=>{if(LOOP){for(;;){try{await pass()}catch(e){console.log(e)}await sleep(6e4)}}else await pass()})()}
