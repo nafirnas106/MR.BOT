@@ -118,9 +118,16 @@ const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['h
 
 const pipSz=(si=SYM)=>{const n=SYMS[si][0];return n.startsWith('XAU')?.1:n.startsWith('XAG')?.01:n.includes('JPY')?.01:SYMS[si][3]=='Forex'?.0001:1};
 function sigMsg(s,si,d){si=si==null?SYM:si;d=d||D;const b=s.side=='BUY',m=s.meta||{},pz=pipSz(si),pp=v=>SYMS[si][3]=='Crypto'?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips';
- return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+crtHl(P.crt.htfMin)+' CRT · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
+ return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):crtHl(P.crt.htfMin)+' CRT')+' · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
 const KLT={FVG:'FVG: விலை வேகமாகச் சென்று விட்டுச் சென்ற இடைவெளி',IFVG:'IFVG: உடைந்த FVG எதிர்த் திசையில் தடை/ஆதரவாக மாறியது',OB:'Order Block: பெரிய ஆர்டர் இருந்த கேண்டில் பகுதி',BB:'Breaker Block: உடைந்த Order Block எதிர்த் திசை மண்டலமாக மாறியது',RB:'Rejection Block: நீண்ட திரி உள்ள கேண்டில், விலை நிராகரித்த இடம்',OHP:'OHP: பழைய உயர்வு எடுக்கப்பட்ட இடம்',OLP:'OLP: பழைய தாழ்வு எடுக்கப்பட்ட இடம்'};
-function whyMsg(s,si,d){si=si==null?SYM:si;const m=s.meta||{},b=s.side=='BUY',lab=crtHl(P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
+function smcWhy(s,si,d){const m=s.meta,b=s.side=='BUY',z=m.poi;
+ return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+')\n\n'
+ +'1️⃣ Liquidity: '+(b?'கீழே':'மேலே')+' இருந்த liquidity ('+f(m.sw.p)+') sweep செய்யப்பட்டது.\n'
+ +(z?'2️⃣ POI: '+z.t+' ('+f(z.bot)+' - '+f(z.top)+') zone-ஐ wick தொட்டது. '+(KLT[z.t]||'')+'\n':'2️⃣ '+(b?'தாழ்':'உயர்')+' liquidity எடுத்த பின் வேகமான இயக்கம் வந்தது.\n')
+ +'3️⃣ MSS: விலை '+f(m.lh.p)+' level-ஐ உடைத்து structure '+(b?'மேலே':'கீழே')+' மாறியது.\n'
+ +'4️⃣ Entry: '+(m.mode=='mss'?'MSS கேண்டில் close':'உடைந்த level-ஐ retest')+'. SL '+(z&&m.slz?'zone-க்கு '+(b?'கீழே':'மேலே'):'QML-க்கு '+(b?'கீழே':'மேலே'))+' ('+f(s.sl)+').\n'
+ +'🎯 இலக்கு: எதிர் liquidity '+f(m.olh.p)+' (RR 1:'+m.rr.toFixed(1)+').'}
+function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl(P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
  return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+')\n\n'
  +'1️⃣ கேண்டில் 1 ('+lab+', '+nyh(ts[0])+' NY): வரம்பு அமைத்தது - உயர்வு '+f(r.h)+', தாழ்வு '+f(r.l)+'.\n'
  +'2️⃣ கேண்டில் 2 ('+nyh(ts[1])+'): வரம்பின் '+(b?'தாழ்வை':'உயர்வை')+' உடைத்து (sweep) liquidity எடுத்தது. Wick சிறியது ('+rp+'%), manipulation முடிந்தது'+(m.m3?', கேண்டில் வரம்புக்குள் மூடியது':'')+'.\n'
@@ -129,7 +136,7 @@ function whyMsg(s,si,d){si=si==null?SYM:si;const m=s.meta||{},b=s.side=='BUY',la
  +'🎯 இலக்கு: '+lab+' CRT '+(b?'உயர்வு':'தாழ்வு')+' '+f(s.tp2)+'.\n'
  +(k?'🔑 Key level: '+KLT[k.t]+' ('+(k.bot==k.top?f(k.bot):f(k.bot)+' – '+f(k.top))+'). Sweep இந்த key level-ஐ தொட்டு திரும்பியதால் ட்ரேட் எடுக்கப்பட்டது.':'🔑 Key level: எதுவும் இல்லை, CRT விதிகள் மட்டும் பூர்த்தியானது.')}
 function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz=pipSz(si),cr=SYMS[si][3]=='Crypto',
- mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+crtHl(P.crt.htfMin)+' CRT';
+ mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',m=s.meta||{},h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):crtHl(P.crt.htfMin)+' CRT');
  return st=='TP2'?'🎯 <b>TP2 hit</b> · '+h+'\n+'+mv(s.tp2)
  :st=='SL'?'❌ <b>SL hit</b> · '+h+'\n−'+mv(s.sl)
  :st=='TP1 hit'?'✅ <b>TP1 hit</b> · '+h+'\n+'+mv(s.tp1)+(BE?'\nStop moved to entry (break-even)':'')
@@ -144,6 +151,70 @@ const PAIRS=[];   // PAIR FILTER: list the pairs you want, e.g. ['BTC/USD','ETH/
 const pairKey=s=>String(s).toUpperCase().replace(/[^A-Z0-9]/g,'');
 function wanted(cfg){let L=cfg.pairs!=null?cfg.pairs:PAIRS;if(typeof L=='string')L=L.split(/[,;\s]+/);L=(L||[]).map(pairKey).filter(Boolean);return !L.length||L.includes('ALL')?null:new Set(L)}
 const isWanted=(w,S)=>{if(!S)return true;const n=pairKey(w.symbol);return S.has(n)||S.has(n.replace(/USD$/,''))};   // BTC, BTCUSD and BTC/USD all match
+// AMD (accumulation, manipulation, distribution): open liquidity high -> fast drop with imbalance -> sweep of the low liquidity (OCL)
+// -> MSS (close above the last lower high) -> entry at the broken level (SBR), stop under QML, target the open liquidity high.
+// A sell is the mirror image, so the long logic runs on flipped prices (sg = -1).
+function amdDir(d,p,sg,poi){const n=d.length,hi=i=>sg>0?d[i].high:-d[i].low,lo=i=>sg>0?d[i].low:-d[i].high,cl=i=>sg*d[i].close,op=i=>sg*d[i].open,sw=Math.max(2,p.sw|0),out=[];
+ const tr=d.map((x,i)=>i?Math.max(x.high-x.low,Math.abs(x.high-d[i-1].close),Math.abs(x.low-d[i-1].close)):x.high-x.low),at=[];let acc=0;
+ for(let i=0;i<n;i++){acc+=tr[i];if(i>=14)acc-=tr[i-14];at[i]=acc/Math.min(i+1,14)}
+ const PH=[],OL=[];let st=null;
+ for(let i=0;i<n;i++){
+  const q=i-sw;
+  if(q>=sw){let h=1,l=1;for(let k=1;k<=sw;k++){if(hi(q-k)>=hi(q)||hi(q+k)>hi(q))h=0;if(lo(q-k)<=lo(q)||lo(q+k)<lo(q))l=0}
+   if(h)PH.push({i:q,p:hi(q)});if(l)OL.push({i:q,p:lo(q)})}
+  if(!st){                                                                    // 1. a sweep of open (unbroken) low liquidity
+   let pick=null;
+   for(let a=OL.length-1;a>=0;a--){const L=OL[a];if(lo(i)<L.p){if(i-L.i<=p.look&&(!pick||L.p<pick.p))pick=L;OL.splice(a,1)}else if(i-L.i>p.look)OL.splice(a,1)}
+   if(!pick)continue;
+   let oh=null;for(let k=pick.i+1;k<i;k++)if(!oh||hi(k)>oh.p)oh={i:k,p:hi(k)};
+   if(!oh||pick.i>=oh.i||i-oh.i<3||oh.p-pick.p<p.minRange*at[i]||oh.p-lo(i)<p.minRange*at[i])continue;   // a real rally, then a real drop
+   const imb=[];for(let k=oh.i+1;k<i-1;k++)if(hi(k+1)<lo(k-1))imb.push({i:k,top:lo(k-1),bot:hi(k+1)});   // imbalance (FVG) in the drop
+   if(p.needImb&&!imb.length)continue;
+   st={ocl:pick,olh:oh,s:i,S:lo(i),stage:1,imb};continue}
+  if(st.stage==1){                                                            // 2. wait for the MSS
+   for(let a=OL.length-1;a>=0;a--){const L=OL[a];if(lo(i)<L.p){if(L.i<st.olh.i&&L.p<st.ocl.p)st.ocl=L;OL.splice(a,1)}else if(i-L.i>p.look)OL.splice(a,1)}
+   if(hi(i)>st.olh.p){st=null;continue}
+   if(lo(i)<st.S){st.S=lo(i);st.s=i}
+   if(i-st.s>p.sweepBars){st=null;continue}
+   let LH=null;for(let a=PH.length-1;a>=0;a--){const x=PH[a];if(x.i<st.s&&x.i>st.olh.i){LH=x;break}}
+   if(!(LH&&i>st.s&&cl(i)>LH.p))continue;
+   let base=Infinity;for(let k=Math.max(st.s,i-5);k<=i;k++)base=Math.min(base,lo(k));   // QML = the base under the MSS impulse
+   st.stage=2;st.m=i;st.lh=LH;st.qml=base;st.E=p.entry=='mss'?cl(i):LH.p;
+   if(p.entry!='mss')continue}
+  if(st.stage==2){                                                            // 3. entry at the broken level, stop under QML
+   const mss=p.entry=='mss'&&i==st.m;
+   if(!mss){if(lo(i)<st.qml||hi(i)>st.olh.p||i-st.m>p.wait){st=null;continue}if(i==st.m||lo(i)>st.E)continue}
+   const zn=poi?poi(st.s,sg>0?st.S:-st.S,sg>0):null;if(poi&&!zn){st=null;continue}                 // SMC: the sweep must have tapped a high-timeframe key level (POI)
+   const rs=sg>0?st.S:-st.S,zsl=zn&&p.slMode!='qml'?sg*(sg>0?Math.min(zn.bot,rs)*(1-p.slBuf/100):Math.max(zn.top,rs)*(1+p.slBuf/100)):null;   // stop beyond the key level and the sweep
+   const en=mss?st.E:Math.min(st.E,op(i)),sl=zsl!=null?zsl:st.qml-p.slBuf/100*Math.abs(st.qml),risk=en-sl,T=st.olh.p;
+   if(!(risk>0&&T>en&&(T-en)/risk>=p.minRR)){st=null;continue}
+   const b=sg>0,r2=(T-en)/risk,s=mk(d,i,b?'BUY':'SELL',sg*en,sg*sl,r2/2,r2);
+   s.txt=(b?'BUY':'SELL')+' | '+(zn?'SMC sweep + POI + MSS':'AMD sweep + MSS + QML');s.why='Reason: open liquidity '+(b?'high':'low')+' taken, drop with imbalance, '+(b?'low':'high')+' liquidity (OCL) swept, MSS, entry at the broken level, stop under QML, target the open liquidity.';
+   s.meta={amd:1,smc:zn?1:0,slz:zsl!=null?1:0,poi:zn?{t:zn.t,top:zn.top,bot:zn.bot}:null,rr:r2,ocl:{i:st.ocl.i,p:sg*st.ocl.p},olh:{i:st.olh.i,p:sg*T},sw:{i:st.s,p:sg*st.S},lh:{i:st.lh.i,p:sg*st.lh.p},m:st.m,qml:sg*st.qml,mode:p.entry,
+    imb:st.imb.slice(-3).map(z=>({i:z.i,top:sg>0?z.top:-z.bot,bot:sg>0?z.bot:-z.top}))};
+   out.push(s);st=null}}
+ return out}
+function amdCalc(d,p){if(d.length<40)return{lines:[],sigs:[],marks:[],note:'not enough candles'};
+ let a=[];if(p.useBuy)a=a.concat(amdDir(d,p,1));if(p.useSell)a=a.concat(amdDir(d,p,-1));
+ a.sort((x,y)=>x.i-y.i);return{lines:[],sigs:a,marks:[]}}
+const AMD={id:'amd',name:'AMD: Sweep, MSS, QML',calc:amdCalc,params:[
+ ['sw','Swing strength (candles on each side of a pivot)',3],['minRange','Minimum size of the rally and the drop (in ATR)',5],['look','How far back the open liquidity may be (candles)',300],
+ ['sweepBars','Candles allowed from the sweep to the MSS',40],['entry','Entry: sbr = limit at the broken level (SBR), mss = market on the MSS close','sbr',['sbr','mss']],
+ ['wait','Candles allowed for the retest after the MSS',40],['slBuf','Stop buffer under QML (%)',0.03],['minRR','Minimum reward : risk',2],
+ ['needImb','The drop must leave an imbalance (FVG)',false],['useBuy','Buy setups (sweep of the low liquidity)',true],['useSell','Sell setups (sweep of the high liquidity)',true],['ext','Candles to project the trade box',7]]};
+// SMC (liquidity sweep into a high-timeframe key level, MSS, entry, target the opposite liquidity). It is the AMD engine with a key level (POI) filter.
+function htfAgg(d,mins,p){const n=d.length,hs=mins*60,H=[],hi=new Array(n);for(let i=0;i<n;i++){const k=Math.floor((d[i].time+offAt(p,d[i].time))/hs);let h=H[H.length-1];if(!h||h.k!=k){h={k,i0:i,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close,cnt:0};H.push(h)}h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close;h.cnt++;hi[i]=H.length-1}return{H,hi}}
+function smcCalc(d,p){if(d.length<60)return{lines:[],sigs:[],marks:[],note:'not enough candles'};
+ const A=p.poi?htfAgg(d,p.poiTf,p):null,at=atr(d,14),KP={...KLP,kIFVG:1};   // a broken FVG that flipped (flip zone) is a valid key level here
+ const poi=A?(si,rs,long)=>{const j=A.hi[si];if(j<4)return null;let best=null,bd=Infinity;const tol=p.poiTol*at[si];
+  for(const z of klZones(A.H,j+1,KP)){if(z.kind!=(long?'B':'S'))continue;const h=z.top-z.bot,ext=Math.max(.25*h,tol);
+   if(long?(rs<=z.top+tol&&rs>=z.bot-ext):(rs>=z.bot-tol&&rs<=z.top+ext)){const dd=Math.abs(rs-(z.top+z.bot)/2);if(dd<bd){bd=dd;best=z}}}
+  return best}:null;
+ let a=[];if(p.useBuy)a=a.concat(amdDir(d,p,1,poi));if(p.useSell)a=a.concat(amdDir(d,p,-1,poi));
+ a.sort((x,y)=>x.i-y.i);return{lines:[],sigs:a,marks:[]}}
+const SMC={id:'smc',name:'SMC: Sweep, POI, MSS',calc:smcCalc,params:AMD.params.concat([['poi','The sweep must tap a high-timeframe key level (OB, FVG, breaker, rejection block, flip zone, old high or low)',true],['poiTf','High timeframe for the key levels in minutes (240 = 4H)',240],['poiTol','How close the sweep must get to the key level (in ATR)',0.5],['slMode','Stop loss: zone = beyond the key level and the sweep, qml = under the QML','zone',['zone','qml']],['ny','New York alignment of the 4H candles',true]])};
+const IND={crt:CRT,amd:AMD,smc:SMC};
+const dpOf=I=>{const o={};I.params.forEach(q=>o[q[0]]=q[2]);return o};
 const DP={};CRT.params.forEach(a=>{DP[a[0]]=a[2]});
 const TDI={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','1h':'1h','4h':'4h','1d':'1day'},TFL={'1m':'M1','5m':'M5','15m':'M15','30m':'M30','1h':'H1','4h':'H4','1d':'D1'};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),MEM={},NOSTART=new Set();
@@ -176,13 +247,14 @@ async function candles(w){let d;
   d=j.values.slice().reverse().map(x=>({time:Math.floor(tdT(x.datetime)),open:+x.open,high:+x.high,low:+x.low,close:+x.close}))}
  d.pop();return d}   // the last candle is still forming
 // what to send for one pair: a new signal (signal message, then the Tamil reason) and TP1 / TP2 / SL / break-even updates
-function analyse(w,si,d,cfg){const pr={...DP,...(w.params||{})};P={crt:pr};TFN=[TFL[w.tf]||w.tf];TFI=0;BE=cfg.breakEvenAfterTP1!==false;SYMS[si]=SYMS[si]||[w.symbol,0,0,w.source=='binance'?'Crypto':'Forex'];
- const sg=CRT.calc(d,pr,H).sigs||[],key=s=>'crt:'+w.symbol+':'+w.tf+':'+d[s.i].time,age=w.source=='binance'?(cfg.maxAgeCandles||3):6,L=sg[sg.length-1],out=[];
+function analyse(w,si,d,cfg){const I=IND[w.indicator||'crt']||CRT,pr={...dpOf(I),...(w.params||{})};P={crt:I===CRT?pr:{...DP}};TFN=[TFL[w.tf]||w.tf];TFI=0;BE=cfg.breakEvenAfterTP1!==false;SYMS[si]=SYMS[si]||[w.symbol,0,0,w.source=='binance'?'Crypto':'Forex'];
+ const sg=I.calc(d,pr,H).sigs||[],key=s=>I.id+':'+w.symbol+':'+w.tf+':'+d[s.i].time,age=w.source=='binance'?(cfg.maxAgeCandles||3):6,L=sg[sg.length-1],out=[];
+ sg.forEach(s=>{if(s.st)return;s.st='OPEN';for(let j=s.i+1;j<d.length;j++)if(step(s,d[j],j))break});
  const fresh=L&&d.length-1-L.i<age&&(L.st=='OPEN'||L.st=='TP1 hit')&&!ST.sent[key(L)]?key(L):null;
  if(fresh)out.push({k:fresh,kind:'sig',m:sigMsg(L,si,d)},{k:fresh,kind:'why',m:whyMsg(L,si,d)});
  sg.forEach(s=>{const k=key(s),n=ST.sent[k];if((n||k==fresh)&&s.st!='OPEN'&&(n?n.st:'OPEN')!=s.st)out.push({k,kind:'res',st:s.st,m:resMsg(s,si,s.st)})});
  return out}
-async function pass(){const cfg=config(),PS=wanted(cfg),W=(cfg.watches||[]).filter(w=>!w.indicator||w.indicator=='crt').filter(w=>isWanted(w,PS)),errs=[];
+async function pass(){const cfg=config(),PS=wanted(cfg),W=(cfg.watches||[]).filter(w=>!w.indicator||IND[w.indicator]).filter(w=>isWanted(w,PS)),errs=[];
  SYMS=W.map(w=>[w.symbol,0,0,w.source=='binance'?'Crypto':'Forex']);
  const slot=Math.floor(Date.now()/300000);let lastTD=0,k=0;
  for(let i=0;i<W.length;i++){const w=W[i];
@@ -196,5 +268,5 @@ async function pass(){const cfg=config(),PS=wanted(cfg),W=(cfg.watches||[]).filt
  if(errs.length&&Date.now()-(ST.err||0)>36e5){ST.err=Date.now();save();await post(CHAT,'⚠️ Signal bot problem:\n'+errs.slice(0,6).join('\n'))}
  if(NOSTART.size&&CHAT&&Date.now()-(ST.nostart||0)>864e5){ST.nostart=Date.now();save();await post(CHAT,'ℹ️ These paid members have not pressed START in this bot yet (or blocked it): '+[...NOSTART].join(', '))}NOSTART.clear();
  console.log(new Date().toISOString(),'pass done,',W.length,'pairs,',errs.length,'errors')}
-module.exports={pass,analyse,ST,CRT,DP};
+module.exports={pass,analyse,ST,CRT,DP,AMD,SMC,IND,dpOf,step};
 if(require.main===module){(async()=>{if(LOOP){for(;;){try{await pass()}catch(e){console.log(e)}await sleep(6e4)}}else await pass()})()}
