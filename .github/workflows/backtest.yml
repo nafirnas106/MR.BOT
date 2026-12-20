@@ -1,10 +1,21 @@
 name: backtest
 on:
   workflow_dispatch:
+    inputs:
+      days:
+        description: Days of history (crypto up to 365, forex is limited to about 50 days)
+        default: '90'
+      indicator:
+        description: Which indicator to test
+        type: choice
+        options:
+          - crt
+          - smc
+        default: crt
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -14,3 +25,5 @@ jobs:
         run: node backtest.js
         env:
           TWELVEDATA_KEY: ${{ secrets.TWELVEDATA_KEY }}
+          BT_DAYS: ${{ inputs.days }}
+          BT_IND: ${{ inputs.indicator }}
