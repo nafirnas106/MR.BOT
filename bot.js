@@ -212,7 +212,7 @@ function smcCalc(d,p){if(d.length<60)return{lines:[],sigs:[],marks:[],note:'not 
   return best}:null;
  let a=[];if(p.useBuy)a=a.concat(amdDir(d,p,1,poi));if(p.useSell)a=a.concat(amdDir(d,p,-1,poi));
  a.sort((x,y)=>x.i-y.i);return{lines:[],sigs:a,marks:[]}}
-const SMC={id:'smc',name:'SMC: Sweep, POI, MSS',calc:smcCalc,params:AMD.params.concat([['poi','The sweep must tap a high-timeframe key level (OB, FVG, breaker, rejection block, flip zone, old high or low)',true],['poiTf','High timeframe for the key levels in minutes (240 = 4H)',240],['poiTol','How close the sweep must get to the key level (in ATR)',0.5],['slMode','Stop loss: zone = beyond the key level and the sweep, qml = under the QML','zone',['zone','qml']],['ny','New York alignment of the 4H candles',true]])};
+const SMC={id:'smc',name:'SMC: Sweep, POI, MSS',calc:smcCalc,params:AMD.params.concat([['poi','The sweep must tap a high-timeframe key level (OB, FVG, breaker, rejection block, flip zone, old high or low)',true],['poiTf','High timeframe for the key levels in minutes (240 = 4H)',240],['poiTol','How close the sweep must get to the key level (in ATR)',0.5],['slMode','Stop loss: zone = beyond the key level and the sweep, qml = under the QML','qml',['zone','qml']],['ny','New York alignment of the 4H candles',true]])};
 const IND={crt:CRT,amd:AMD,smc:SMC};
 const dpOf=I=>{const o={};I.params.forEach(q=>o[q[0]]=q[2]);return o};
 const DP={};CRT.params.forEach(a=>{DP[a[0]]=a[2]});
