@@ -11,6 +11,7 @@ on:
         options:
           - crt
           - smc
+          - crtpro
         default: crt
 jobs:
   test:
