@@ -74,11 +74,11 @@ th{color:var(--mut);font-weight:600}
 <div class="bar"><button id="wlb" class="on">Scanning: on</button><button id="wlo">Scan: all 20 pairs</button><label>Pairs (empty or All = every pair)<input type="text" id="wlp" placeholder="BTC, ETH, XAU/USD, EUR/USD" style="width:280px"></label></div>
 <div class="sc"><table id="wlt"></table></div>
 <p class="note">Uses the CRT settings and timeframe chosen above and sends every new signal to Telegram. Crypto is checked every minute. Forex and gold need your Twelve Data key and each pair is checked every 20 minutes to stay inside the free limit. Keep the app open.</p>
-<h2>One week: crypto and forex / gold</h2>
-<div class="bar"><button id="wkb">Update one-week table</button><span id="wkm" class="note"></span></div>
+<h2>Weekly result: crypto and forex / gold</h2>
+<div class="bar"><button id="wkb">Update weekly table</button><button id="wkd"></button><button id="wkw"></button><span id="wkm" class="note"></span></div>
 <p class="note"><b>Crypto</b></p><div class="sc"><table id="wkc"></table></div>
 <p class="note"><b>Forex and gold</b></p><div class="sc"><table id="wkf"></table></div>
-<p class="note">Counts every trade the current settings would have taken in the last 7 days on the chart timeframe. Forex and gold use one Twelve Data request per pair.</p>
+<p class="note">Counts every trade the selected indicator would have taken in the chosen week on the chart timeframe. A week runs from 00:00 UTC to 00:00 UTC: Friday to Friday (default) or Monday to Monday. Use the buttons to switch the week start and between this week and last week. Forex and gold use one Twelve Data request per pair.</p>
 <h2>Demo accounts (virtual money)</h2>
 <p class="note">Choose an indicator above, then press Start on an account. It opens and closes trades by itself using the risk % you set. It runs only while this page is open. Fills have no spread or slippage.</p>
 <div class="bar"><label>Name<input type="text" id="na" placeholder="Demo 1"></label><label>Balance<input type="number" id="nb" value="10000"></label><label>Risk %<input type="number" id="nr" value="1" step="0.1"></label><button id="nc" class="on">Create demo account</button></div>
@@ -280,6 +280,101 @@ function smcCalc(d,p){if(d.length<60)return{lines:[],sigs:[],marks:[],note:'not 
  a.sort((x,y)=>x.i-y.i);return{lines:[],sigs:a,marks:[]}}
 const SMC={id:'smc',name:'SMC: Sweep, POI, MSS',calc:smcCalc,params:AMD.params.concat([['poi','The sweep must tap a high-timeframe key level (OB, FVG, breaker, rejection block, flip zone, old high or low)',true],['poiTf','High timeframe for the key levels in minutes (240 = 4H)',240],['poiTol','How close the sweep must get to the key level (in ATR)',0.5],['slMode','Stop loss: zone = beyond the key level and the sweep, qml = under the QML','qml',['zone','qml']],['ny','New York alignment of the 4H candles',true]])};
 const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],['candles','CRT candles: 3 = the entry comes in the candle after the sweep candle, 2 = the entry comes inside the sweep candle, both = either one','both',['both','2','3']],['timeSet','4H candle times, New York (UTC-4): A = 1am 5am 9am, B = 1pm 5pm 9pm, AB = both, off = any time','A',['A','B','AB','off']],['needTBS','Turtle Body Soup: a candle body must close beyond the CRT level during the sweep',true],['maxRun','Skip when the sweep went further than this % of the CRT range (big wick = move exhausted). 0 = off',35],['needKey','Take a trade only when the raid touched a key level',true],['kTol','Key level touch: a wick that stops within this % of the CRT range of the key level still counts as a touch (0 = it must reach inside)',0],['fastEntry','Faster entry: also enter when a candle body closes back beyond the TBS candle extreme (Model #1 closing level), not only on the CISD',true],['ny','Use New York time and switch automatically between summer and winter time',true],['off','Candle alignment offset in hours (only when New York time is off; 3 = 4H candles start at 01, 05, 09, 13, 17, 21 UTC)',3],['style','Chart colours: plain = black and white like the reference pictures, color = the earlier coloured look','plain',['plain','color']],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
+// CRT PRO (4 models: 2-candle, 3-candle, multiple-candle, inside-bar). Key levels: old high/low purged, FVG, OB, rejection block. The old CRT indicator is not touched.
+const KPRO={klLook:30,kOHP:1,kOLP:1,kRB:1,kOB:1,kFVG:1,kIFVG:0,kBB:0};
+function klPick2(H,j,ref,b,ex,fresh,en,c2c,tl){if(j<3)return null;const rng=ref.h-ref.l,tol=(tl||0)/100*rng;let kz=null;
+ for(const z of klZones(H,j,KPRO)){const sl=z.top==z.bot?.3*rng:.1*(z.top-z.bot);
+  if(Math.min(z.top,ref.h)-Math.max(z.bot,ref.l)>.1*rng)continue;          // the range candle must not sit inside the key level
+  if(b?!(en>z.top&&c2c>z.top):!(en<z.bot&&c2c<z.bot))continue;               // wick only: entry (and the sweep candle close) back outside the key level
+  if(fresh&&tapped(H,j,z))continue;                                         // the key level must be untouched before the range candle
+  if(b){if(z.kind=='B'&&z.bot<=ref.l+.1*rng&&ex<=z.top+tol&&ex>=z.bot-sl-tol&&(!kz||z.top>kz.top))kz=z}
+  else if(z.kind=='S'&&z.top>=ref.h-.1*rng&&ex>=z.bot-tol&&ex<=z.top+sl+tol&&(!kz||z.bot<kz.bot))kz=z}
+ return kz}
+function crtProCalc(d,p){
+ const n=d.length,S=[],bs=n>1?d[1].time-d[0].time:900,hs=p.htfMin*60;
+ if(n<10||bs*4>hs)return{lines:[],sigs:S,marks:[],note:'The chart timeframe must be at most a quarter of the high timeframe'};
+ const H=[],hi=new Array(n),need=Math.floor(hs/bs*.9),lab=crtHl(p.htfMin),md=String(p.candles||'both'),maxG=Math.max(1,(p.maxGap|0)+1);
+ for(let i=0;i<n;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=H[H.length-1];
+  if(!h||h.k!=k){h={k,t0:k*hs-o3,i0:i,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close,cnt:0};H.push(h)}
+  h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close;h.cnt++;hi[i]=H.length-1}
+ const t0=q=>H[q].t0,hr=q=>nyHour(H[q].t0,p),tsOn=p.htfMin==240&&p.timeSet&&p.timeSet!='off',tsOk=q=>!tsOn||(p.timeSet.includes('A')&&hr(q)==5)||(p.timeSet.includes('B')&&hr(q)==17);
+ const inside=(r,m)=>H[m].h<=H[r].h&&H[m].l>=H[r].l,closeIn=(r,m)=>{const x=Math.max(H[m].o,H[m].c),y=Math.min(H[m].o,H[m].c);return x<=H[r].h&&y>=H[r].l};
+ const mkSt=(j,g)=>{let ref=null,model='';
+  if(j-g>=0&&H[j-g].cnt>=need&&H[j].k-H[j-g].k===g){
+   if(g==1)ref=H[j-1];
+   else{let full=true,ins=true,cls=true;for(let m=j-g+1;m<j;m++){if(H[m].cnt<need)full=false;if(!inside(j-g,m))ins=false;if(!closeIn(j-g,m))cls=false}
+    if(full&&ins&&p.mInside!==false){ref=H[j-g];model='inside'}else if(full&&cls&&p.mMulti!==false){ref=H[j-g];model='multi'}}}
+  return{hi:-Infinity,lo:Infinity,rsD:-1,rsU:-1,done:false,bear:null,bull:null,j,g,model,ref}};
+ const upd=(s,c,i)=>{s.hi=Math.max(s.hi,c.high);s.lo=Math.min(s.lo,c.low);
+  if(c.close<c.open){if(s.bear&&s.bear.e==i-1)s.bear.e=i;else s.bear={open:c.open,s:i,e:i}}
+  if(c.close>c.open){if(s.bull&&s.bull.e==i-1)s.bull.e=i;else s.bull={open:c.open,s:i,e:i}}
+  if(s.ref){if(s.rsD<0&&c.low<s.ref.l)s.rsD=i;if(s.rsU<0&&c.high>s.ref.h)s.rsU=i}};
+ let live=[],cur=-1,A=[],B=[];const fired=new Set();
+ for(let i=0;i<n;i++){
+  const c=d[i],j=hi[i];
+  live=live.filter(s=>!step(s,c,i));
+  if(j!=cur){cur=j;B=A;A=[];for(let g=1;g<=maxG;g++){const s=mkSt(j,g);if(s.ref)A.push(s)}}   // A: this candle as the sweep candle. B: the candles before it, still followed in the next candle
+  A.forEach(s=>upd(s,c,i));B.forEach(s=>upd(s,c,i));
+  const cands=[];if(md!='3')A.forEach(s=>cands.push([s,false]));if(md!='2')B.forEach(s=>cands.push([s,true]));
+  for(const [st,m3] of cands){
+   if(!st.ref||st.done||fired.has(st.j))continue;
+   if(st.g==1&&(m3?p.m3===false:p.m2===false))continue;                      // model 1 = 2-candle (entry in the sweep candle), model 2 = 3-candle (entry in the next candle)
+   const ref=st.ref,j2=st.j,c2=H[j2],M1=p.entry!='cisd'&&!m3;
+   const raidD=st.lo<ref.l,raidU=st.hi>ref.h;
+   if(raidD==raidU)continue;
+   if(!tsOk(j2))continue;
+   if(m3&&!(H[cur].k-c2.k===1&&c2.cnt>=need&&c2.c>=ref.l&&c2.c<=ref.h))continue;   // 3-candle: the sweep candle is finished and closed back inside the range
+   let side=null,en=c.close,lv,m1=null;
+   if(M1){const r1=m1step(st,i,d,ref,c2,raidU),bb=r1&&r1.side=='BUY';
+    if(r1&&(bb?p.useBuy!==false:p.useSell!==false)&&(bb?c.close<ref.h:c.close>ref.l)){m1=r1;side=r1.side;lv={open:r1.ml,s:r1.mi,e:i}}}
+   else{
+    const tbq=u=>{for(let q=i-1;q>=c2.i0;q--)if(u?d[q].close>ref.h:d[q].close<ref.l)return q;return -1};
+    if(raidD&&p.useBuy!==false&&c.close>ref.l){const q=p.fastEntry!==false?tbq(0):-1,cis=st.bear&&st.bear.e<i&&st.bear.e>=st.rsD&&c.close>st.bear.open;
+     if(cis||(q>=0&&c.close>d[q].high)){side='BUY';lv=cis?st.bear:{open:d[q].high,s:q,e:i}}}
+    if(raidU&&p.useSell!==false&&c.close<ref.h){const q=p.fastEntry!==false?tbq(1):-1,cis=st.bull&&st.bull.e<i&&st.bull.e>=st.rsU&&c.close<st.bull.open;
+     if(cis||(q>=0&&c.close<d[q].low)){side='SELL';lv=cis?st.bull:{open:d[q].low,s:q,e:i}}}}
+   if(!side)continue;
+   const b=side=='BUY',ex=b?st.lo:st.hi,kz=klPick2(H,j2,ref,b,ex,p.freshKL!==false,en,m3?c2.c:en,p.kTol);if(p.needKey!==false&&!kz)continue;
+   let sl=p.slMode=='pct'?en*(b?1-p.slPct/100:1+p.slPct/100):(b?st.lo*(1-p.slBuf/100):st.hi*(1+p.slBuf/100));
+   if(p.slMode=='zone'&&kz)sl=b?Math.min(kz.bot,st.lo)*(1-p.slBuf/100):Math.max(kz.top,st.hi)*(1+p.slBuf/100);     // stop beyond the key level and the sweep
+   const tp=b?ref.h:ref.l,rr=(b?tp-en:en-tp)/Math.abs(en-sl);if(!(rr>0)||rr<p.minRR)continue;
+   const run=(b?ref.l-ex:ex-ref.h)/(ref.h-ref.l);if(p.maxRun>0&&run*100>p.maxRun)continue;
+   let soup='TWS';for(let q=c2.i0;q<=i;q++)if(b?d[q].close<ref.l:d[q].close>ref.h){soup='TBS';break}
+   if(M1)soup='TBS';else if(p.needTBS!==false&&soup!='TBS')continue;
+   const mdl=st.g==1?(m3?'3-candle':'2-candle'):(st.model=='inside'?'inside bar':'multiple candle');
+   const rm=(b?(ref.h+ref.l)/2-en:en-(ref.h+ref.l)/2)/Math.abs(en-sl),s=mk(d,i,side,en,sl,p.tp1M=='mid'&&rm>0?Math.min(rm,rr):p.tp1R>0?Math.min(p.tp1R,rr):rr,rr);
+   s.st='OPEN';s.txt=(b?'BUY':'SELL')+' | '+lab+' CRT PRO · '+mdl+' · '+(M1?'Model #1':'CISD');
+   s.why='Reason: '+lab+' CRT PRO ('+mdl+'). The '+lab+' candle '+(b?'low':'high')+' was swept into a fresh key level, '+(M1?'a body closed beyond the old '+(b?'low':'high')+' (TBS), then a body closed beyond Model #1.':'then CISD confirmed on '+bs/60+'m.')+' Stop beyond the key level, TP1 at 50%, TP2 '+(b?'CRH':'CRL')+'.';
+   s.meta={ref,lv,tp,rr,cs:c2.i0,bars:Math.round(hs/bs),kz,soup,run,m3,ts:[t0(j2-st.g),t0(j2),t0(j2)+hs],m1,model:mdl,pro:1};
+   st.done=true;fired.add(j2);live.push(s);S.push(s)}}
+ return{lines:[],sigs:S,marks:[]}}
+const CRTPRO={id:'crtpro',name:'CRT PRO: 4 models + key level',calc:crtProCalc,params:[
+ ['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],
+ ['m2','Model 1, 2-candle CRT: the entry comes inside the sweep candle',true],
+ ['m3','Model 2, 3-candle CRT: the entry comes in the candle after the sweep candle',true],
+ ['mMulti','Model 3, multiple-candle CRT: several candles close inside the range, then the sweep',true],
+ ['mInside','Model 4, inside-bar CRT: inside bars after the range candle, then the sweep',true],
+ ['maxGap','Most candles allowed between the range candle and the sweep candle',3],
+ ['candles','Entry candle for models 3 and 4: 2 = inside the sweep candle, 3 = the candle after it, both','both',['both','2','3']],
+ ['entry','Entry inside the sweep candle: model1 = Old high, TBS, thick Model #1 body (CRT WITH AB), cisd = CISD','model1',['model1','cisd']],
+ ['fastEntry','CISD entry: also enter when a body closes back beyond the TBS candle extreme',true],
+ ['needKey','Take a trade only when the sweep touched a key level',true],
+ ['freshKL','The key level must be untouched (first tap) before the range candle',true],
+ ['kTol','Key level touch tolerance in % of the range (0 = the wick must reach inside)',0],
+ ['needTBS','CISD entry: a body must close beyond the CRT level (TBS), a wick alone (TWS) is not enough',true],
+ ['maxRun','Skip when the sweep went further than this % of the range',35],
+ ['timeSet','4H candle times, New York: A = 1am 5am 9am, B = 1pm 5pm 9pm, AB = both, off = any time','off',['A','B','AB','off']],
+ ['slMode','Stop loss: zone = beyond the key level and the sweep, raid = beyond the sweep, pct = % of entry','zone',['zone','raid','pct']],
+ ['slBuf','SL buffer beyond the level (%)',0.03],
+ ['slPct','SL % of entry (only if mode = pct)',0.15],
+ ['tp1M','TP1 target: mid = 50% of the range, R = fixed R','mid',['mid','R']],
+ ['tp1R','TP1 in R (when TP1 target = R)',1],
+ ['minRR','Minimum RR to the target',1],
+ ['ny','New York alignment of the 4H candles',true],
+ ['off','Candle alignment offset in hours (only if New York alignment is off)',3],
+ ['style','Chart colours: plain or color','plain',['plain','color']],
+ ['ext','Line extension (bars)',7],
+ ['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
 
 let D=[],CSVD=[],chart,cs,ls=[],pl=[],P={},ALL=[CRT],CUST=[],cur={id:null},savedId,col=null,alerted=new Set(),timer=null,snd=true,ac;
 const f=v=>v.toFixed(v>=100?2:v>=1?4:v>=.01?6:8),cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -323,7 +418,7 @@ function drawParams(){const b=$('params');b.innerHTML='';cur.params.forEach(([k,
  if(o){i=document.createElement('select');o.forEach(v=>i.add(new Option(v,v)));i.value=P[cur.id][k]}
  else{i=document.createElement('input');if(bo){i.type='checkbox';i.checked=P[cur.id][k]}else{i.type='number';i.step='any';i.value=P[cur.id][k]}}
  i.onchange=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(o||bo||v>=0){P[cur.id][k]=v;save();render(true)}};l.append(n,i);b.append(l)})}
-function refresh(){ALL=[CRT,AMD,SMC];cur=ALL.find(x=>x.id==savedId)||CRT;ALL.forEach(ensureP);const sel=$('ind');if(sel){if(!sel.options.length)ALL.forEach(x=>sel.add(new Option(x.name,x.id)));sel.value=cur.id}if(chart){drawParams();render(true)}}
+function refresh(){ALL=[CRT,AMD,SMC,CRTPRO];cur=ALL.find(x=>x.id==savedId)||CRT;ALL.forEach(ensureP);const sel=$('ind');if(sel){if(!sel.options.length)ALL.forEach(x=>sel.add(new Option(x.name,x.id)));sel.value=cur.id}if(chart){drawParams();render(true)}}
 async function boot(){}
 let ACC=[],accDb=null,accT=null,accSig='';
 const money=v=>(v<0?'-':'')+'$'+Math.abs(v).toFixed(2),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -389,12 +484,12 @@ function extra(d,p,A){const n=d.length,sw=Math.max(2,p.sw|0),o={Z:[],Q:[],TL:[]}
  return o}
 const C={tl:'#0e8f7e',rd:'#e5384f',cy:'#18b4c8',in:'#2a1f8f',or:'#ec6e00',gy:'#7b7e85',gn:'#2f9e44'},TFN=['M1','M5','M15','M30','H1','H4','D1'];
 const pipSz=(si=SYM)=>{const n=SYMS[si][0];return n.startsWith('XAU')?.1:n.startsWith('XAG')?.01:n.includes('JPY')?.01:SYMS[si][3]=='Forex'?.0001:1};
-function hdrUpd(L){try{hpDraw(L)}catch(e){}try{WAT=L?(sigMsg(L)+'\n\n'+whyMsg(L)).replace(/<[^>]+>/g,''):''}catch(e){WAT=''}const S=SYMS[SYM],hl=crtHl((P.crt||{}).htfMin||180),pz=pipSz(),u=S[3]=='Crypto'?'POINTS':'PIPS',h2=$('h2'),
+function hdrUpd(L){try{hpDraw(L)}catch(e){}try{WAT=L?(sigMsg(L)+'\n\n'+whyMsg(L)).replace(/<[^>]+>/g,''):''}catch(e){WAT=''}const S=SYMS[SYM],hl=crtHl(((P[cur.id]||P.crt)||{}).htfMin||180),pz=pipSz(),u=S[3]=='Crypto'?'POINTS':'PIPS',h2=$('h2'),
  U=(d,o)=>d.toLocaleString('en-GB',{...o,timeZone:'UTC'}).toUpperCase().replace(/,/g,''),lt=D.length?new Date(D[D.length-1].time*1000):null;
  $('ft').innerHTML=lt?'🕒 '+U(lt,{day:'2-digit',month:'short'})+' · '+U(lt,{hour:'2-digit',minute:'2-digit',hour12:false})+' UTC · <b>'+TFN[TFI]+'</b> · Not financial advice':'';
- if(!L){$('h1').textContent=S[0].replace('/','')+' · '+(cur.id!='crt'?cur.id.toUpperCase():hl+' CRT')+' · waiting for a setup';h2.textContent='NO SIGNAL YET';h2.className='z';$('h3').innerHTML='';return}
+ if(!L){$('h1').textContent=S[0].replace('/','')+' · '+((cur.id=='amd'||cur.id=='smc')?cur.id.toUpperCase():hl+(cur.id=='crtpro'?' CRT PRO':' CRT'))+' · waiting for a setup';h2.textContent='NO SIGNAL YET';h2.className='z';$('h3').innerHTML='';return}
  const b=L.side=='BUY',st=L.st,rk=Math.abs(L.entry-L.sl);let v=st=='TP2'?Math.abs(L.tp2-L.entry):L.ei!=null&&L.R!=null?L.R*rk:(D[D.length-1].close-L.entry)*(b?1:-1);v=S[3]=='Crypto'?v/L.entry*100:v/pz;
- $('h1').textContent=S[0].replace('/','')+' · '+(cur.id!='crt'?cur.id.toUpperCase():hl+' CRT')+' · '+U(new Date(D[L.i].time*1000),{day:'2-digit',month:'short',year:'numeric'});
+ $('h1').textContent=S[0].replace('/','')+' · '+((cur.id=='amd'||cur.id=='smc')?cur.id.toUpperCase():hl+(cur.id=='crtpro'?' CRT PRO':' CRT'))+' · '+U(new Date(D[L.i].time*1000),{day:'2-digit',month:'short',year:'numeric'});
  h2.textContent=(v<0?'−':'+')+Math.abs(v).toFixed(S[3]=='Crypto'?2:0)+(S[3]=='Crypto'?'%':' PIPS');h2.className=v<0?'n':'';
  const sp=st=='TP2'?['ok','✓ TP2 HIT']:st=='SL'?['no','✕ SL HIT']:st=='TP1 then BE'?['ok','✓ TP1 · BE']:st=='TP1 then SL'?['no','TP1 · SL']:st=='TP1 hit'?['ok','✓ TP1 HIT']:['op','OPEN'];
  $('h3').innerHTML=`<span class="pl ${b?'b':'s'}">${L.side}</span><span class="pl">RR 1:${(L.meta?L.meta.rr:L.r2).toFixed(1)}</span><span class="pl ${sp[0]}">${sp[1]}</span>`}
@@ -404,7 +499,7 @@ async function tgSend(text,force){const g=TG(),m=$('tgm'),hh=()=>new Date().toTi
  if(g.off&&!force){m.style.color='var(--dn)';m.textContent='Signal found at '+hh()+' but Auto-send is off.';return 0}
  try{const r=await fetch('https://api.telegram.org/bot'+g.tok+'/sendMessage',{method:'POST',body:new URLSearchParams({chat_id:g.chat,text,parse_mode:'HTML'})}),j=await r.json();if(!j.ok)throw new Error(j.description);m.style.color='';m.textContent='Telegram: last message sent at '+hh()+' ✓';return 1}
  catch(e){m.style.color='var(--dn)';m.textContent='Telegram error at '+hh()+': '+e.message;return 0}}
-const lbl=s=>s.meta&&s.meta.amd?(s.meta.smc?'SMC · POI':'AMD · QML'):crtHl(P.crt.htfMin)+' CRT';
+const lbl=s=>s.meta&&s.meta.amd?(s.meta.smc?'SMC · POI':'AMD · QML'):s.meta&&s.meta.pro?crtHl((P[cur.id]||P.crt).htfMin||240)+' CRT PRO · '+s.meta.model:crtHl(P.crt.htfMin)+' CRT';
 function sigMsg(s,si,d){si=si==null?SYM:si;d=d||D;const b=s.side=='BUY',m=s.meta||{},pz=pipSz(si),pp=v=>SYMS[si][3]=='Crypto'?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips';
  return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+lbl(s)+' · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
 function seen(k){try{const a=JSON.parse(localStorage.getItem('ih_seen')||'[]');if(a.includes(k))return 1;a.push(k);localStorage.setItem('ih_seen',JSON.stringify(a.slice(-300)))}catch(e){}return 0}
@@ -425,9 +520,9 @@ function amdPanel(c,w,h,L,T){T('AMD · sweep → MSS → QML',14,22,'#14181f',15
  T('Reward : risk  1 : '+(m.rr||L.r2).toFixed(1),14,r+6,'#14181f',13,'left',700)}
 function hpDraw(L){const cv=$('hp'),w=Math.max(220,cv.parentNode.clientWidth),h=400,dpr=window.devicePixelRatio||1;
  if(cv.width!=Math.round(w*dpr)||cv.height!=Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);cv.style.width=w+'px';cv.style.height=h+'px'}
- const c=cv.getContext('2d'),pr=P.crt||{},lab=crtHl(pr.htfMin||180);c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.textBaseline='middle';
+ const c=cv.getContext('2d'),pr=P[cur.id]||P.crt||{},lab=crtHl(pr.htfMin||180);c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);c.textBaseline='middle';
  const T=(s,x,y,col,sz,al,wt)=>{c.font=(wt||600)+' '+(sz||12)+'px system-ui,sans-serif';c.fillStyle=col;c.textAlign=al||'left';c.fillText(s,x,y)};
- if(cur.id!='crt'){amdPanel(c,w,h,L,T);return}
+ if((cur.id=='amd'||cur.id=='smc')){amdPanel(c,w,h,L,T);return}
  if(!L||!L.meta){T(lab+' CRT',14,22,'#14181f',15,'left',700);T('No setup yet',14,44,'#6b6b70',12);return}
  const m=L.meta,k=m.kz,b=L.side=='BUY',HB=htfBuild(D,pr),j=HB.findIndex(x=>x.i0==m.cs),r=HB.findIndex(x=>x.i0==m.ref.i0);if(j<0||r<0)return;
  const ki=k?HB.findIndex(x=>x.i0==k.i):-1,e=Math.min(HB.length-1,j+3);let a=Math.max(0,Math.min(r-2,ki>=0?ki-1:r-2));if(e-a+1>14)a=e-13;
@@ -450,7 +545,7 @@ function smcWhy(s,si,d){const m=s.meta,b=s.side=='BUY',z=m.poi;
  +'3️⃣ MSS: விலை '+f(m.lh.p)+' level-ஐ உடைத்து structure '+(b?'மேலே':'கீழே')+' மாறியது.\n'
  +'4️⃣ Entry: '+(m.mode=='mss'?'MSS கேண்டில் close':'உடைந்த level-ஐ retest')+'. SL '+(z&&m.slz?'zone-க்கு '+(b?'கீழே':'மேலே'):'QML-க்கு '+(b?'கீழே':'மேலே'))+' ('+f(s.sl)+').\n'
  +'🎯 இலக்கு: எதிர் liquidity '+f(m.olh.p)+' (RR 1:'+m.rr.toFixed(1)+').'}
-function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl(P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
+function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl((P[cur.id]||P.crt).htfMin||240),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
  if(m.amd)return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+') - AMD liquidity மாடல்\n\n'
  +'1️⃣ Manipulation: விலை '+(b?'ஏறி':'இறங்கி')+' Open Liquidity '+(b?'உயர்வை':'தாழ்வை')+' ('+f(m.olh.p)+') எடுத்தது.\n'
  +'2️⃣ Distribution: அங்கிருந்து வேகமான '+(b?'வீழ்ச்சி':'ஏற்றம்')+(m.imb&&m.imb.length?' (imbalance உண்டு)':'')+'.\n'
@@ -485,7 +580,11 @@ function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz
  :'⚠️ <b>TP1 hit, then stopped</b> · '+h}
 function nfCheck(sg,si,d){const o=NF();sg.forEach(s=>{const k=((s.meta&&s.meta.amd)?'amd':'crt')+':'+SYMS[si][0]+':'+TFI+':'+d[s.i].time,n=o[k];if(!n||n.st==s.st||s.st=='OPEN')return;nfSet(k,s.st);tgSend(resMsg(s,si,s.st))})}
 const WKH='<tr><th>Period</th><th>Trades</th><th>TP1 hit</th><th>TP2 hit</th><th>SL hit</th><th>BE / stopped after TP1</th><th>Net R</th></tr>';
-function wkCount(L,from){let n=0,a=0,b=0,l=0,be=0,net=0;L.forEach(s=>{if(s.t>=from)n++;if(s.t1!=null&&s.t1>=from)a++;if(s.e>=from){if(s.st=='TP2')b++;else if(s.st=='SL')l++;else if(s.st=='TP1 then BE'||s.st=='TP1 then SL')be++;net+=s.R||0}});return{n,a,b,l,be,net}}
+function wkDow(){try{return localStorage.getItem('ih_wkd')=='1'?1:5}catch(e){return 5}}
+function wkWhich(){try{return localStorage.getItem('ih_wkw')=='1'?1:0}catch(e){return 0}}
+function wkBounds(now){const x=new Date(now*1000),back=(x.getUTCDay()-wkDow()+7)%7,s=Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()-back)/1000;return wkWhich()?[s-7*86400,s]:[s,Infinity]}
+function wkTitle(){return (wkWhich()?'Last week':'This week')+' ('+(wkDow()==1?'Monday to Monday':'Friday to Friday')+')'}
+function wkCount(L,from,to){to=to==null?Infinity:to;let n=0,a=0,b=0,l=0,be=0,net=0;L.forEach(s=>{if(s.t>=from&&s.t<to)n++;if(s.t1!=null&&s.t1>=from&&s.t1<to)a++;if(s.e>=from&&s.e<to){if(s.st=='TP2')b++;else if(s.st=='SL')l++;else if(s.st=='TP1 then BE'||s.st=='TP1 then SL')be++;net+=s.R||0}});return{n,a,b,l,be,net}}
 function wkTd(nm,c){const pc=k=>c.n?' ('+Math.round(k*100/c.n)+'%)':'';return `<tr><td>${nm}</td><td>${c.n}</td><td class="up">${c.a}${pc(c.a)}</td><td class="up">${c.b}${pc(c.b)}</td><td class="dn">${c.l}${pc(c.l)}</td><td>${c.be}</td><td class="${c.net>=0?'up':'dn'}">${c.net.toFixed(1)}</td></tr>`}
 let WK=null;
 function wkData(){if(WK)return WK;try{WK=JSON.parse(localStorage.getItem('ih_wk')||'null')}catch(e){WK=null}return WK}
@@ -497,19 +596,19 @@ async function wkFetch(i,need){const S=SYMS[i];let out=[];
   const r=await fetch('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(S[0])+'&interval='+TI[TFI]+'&outputsize='+Math.min(5000,need)+'&timezone=UTC&apikey='+key),j=await r.json();if(j.status=='error'||!j.values)throw new Error(j.message||'no data');
   out=j.values.slice().reverse().map(x=>({time:Math.floor(tdT(x.datetime)),open:+x.open,high:+x.high,low:+x.low,close:+x.close}))}
  out.pop();return out}
-async function wkRun(){if(wkBusy)return;wkBusy=1;const m=$('wkm'),pr=P.crt,need=Math.min(5000,Math.ceil((7*86400+36*pr.htfMin*60)/TFS[TFI])+50),rows={};let bad=0;
+async function wkRun(){if(wkBusy)return;wkBusy=1;const m=$('wkm'),I=ALL.find(x=>x.id==cur.id)||CRT,pr=P[I.id]||P.crt,hm=pr.htfMin||pr.poiTf||240,need=Math.min(5000,Math.ceil((15*86400+36*hm*60)/TFS[TFI])+50),rows={};let bad=0;
  for(const i of WL){const S=SYMS[i];m.textContent='Loading '+S[0]+'...';
   try{if(S[3]!='Crypto'){const w=9000-(Date.now()-wlLastF);if(w>0)await new Promise(r=>setTimeout(r,w));wlLastF=Date.now()}
-   const d=await wkFetch(i,need),R=CRT.calc(d,pr,H),from=d[d.length-1].time-7*86400;
+   const d=await wkFetch(i,need),R=I.calc(d,pr,H),from=d[d.length-1].time-15*86400;(R.sigs||[]).forEach(s=>{if(s.st)return;s.st='OPEN';for(let q=s.i+1;q<d.length;q++)if(step(s,d[q],q))break});
    rows[S[0]]=(R.sigs||[]).filter(s=>d[s.i].time>=from).map(s=>({t:d[s.i].time,t1:s.t1i!=null?d[s.t1i].time:null,e:s.ei!=null?d[s.ei].time:-1,st:s.st,R:s.R||0}))}
   catch(e){bad++;rows[S[0]]={err:/failed to fetch/i.test(e.message)?'No connection (blocked or offline)':e.message}}}
- WK={tf:TFI,htf:pr.htfMin,at:Date.now(),rows};try{localStorage.setItem('ih_wk',JSON.stringify(WK))}catch(e){}
+ WK={tf:TFI,htf:hm,ind:I.id,at:Date.now(),rows};try{localStorage.setItem('ih_wk',JSON.stringify(WK))}catch(e){}
  wkBusy=0;wkDraw();if(RX)$('hist').innerHTML=histHtml(RX.sigs)}
-function wkDraw(){const W=wkData(),c=$('wkc'),x=$('wkf'),m=$('wkm');if(!W){c.innerHTML=x.innerHTML='';m.textContent='Press Update to load the one-week table.';return}
- const mk=g=>{const tot={n:0,a:0,b:0,l:0,be:0,net:0};let h='';WL.filter(i=>(SYMS[i][3]=='Crypto')==g).forEach(i=>{const k=SYMS[i][0],r=W.rows[k];
-  if(!r||r.err){h+=`<tr><td>${k}</td><td colspan="6" class="dn">${esc(r?r.err:'-')}</td></tr>`;return}const q=wkCount(r,0);Object.keys(tot).forEach(z=>{tot[z]+=q[z]});h+=wkTd(k,q)});
+function wkDraw(){const W=wkData(),c=$('wkc'),x=$('wkf'),m=$('wkm');if(!W){c.innerHTML=x.innerHTML='';m.textContent='Press Update to load the weekly table.';return}
+ const BW=wkBounds(Date.now()/1000),mk=g=>{const tot={n:0,a:0,b:0,l:0,be:0,net:0};let h='';WL.filter(i=>(SYMS[i][3]=='Crypto')==g).forEach(i=>{const k=SYMS[i][0],r=W.rows[k];
+  if(!r||r.err){h+=`<tr><td>${k}</td><td colspan="6" class="dn">${esc(r?r.err:'-')}</td></tr>`;return}const q=wkCount(r,BW[0],BW[1]);Object.keys(tot).forEach(z=>{tot[z]+=q[z]});h+=wkTd(k,q)});
   return WKH.replace('Period','Pair')+h+wkTd('Total',tot)};
- c.innerHTML=mk(true);x.innerHTML=mk(false);m.textContent='Last 7 days · '+TFN[W.tf]+' · updated '+tm(W.at/1000)+(W.tf!=TFI?' · chart timeframe changed, press Update':'')}
+ c.innerHTML=mk(true);x.innerHTML=mk(false);m.textContent=wkTitle()+' · '+TFN[W.tf]+' · updated '+tm(W.at/1000)+(W.tf!=TFI?' · chart timeframe changed, press Update':'')+(W.ind&&W.ind!=(cur.id||'crt')?' · indicator changed, press Update':'')}
 let LSTY='';
 const PAL={plain:{id:'plain',bg:'#ffffff',up:'#ffffff',dn:'#111111',bd:'#111111',pline:'#555555',tpL:'#2e7d32',tpF:'rgba(76,175,80,.22)',slF:'rgba(90,90,90,.16)',enL:'#111111',slL:'#444444',t1L:'#2e7d32',crtL:'#111111',crtW:1.6,crtF:'rgba(0,0,0,.045)',hiT:'CRTH',loT:'CRTL',tpT:'#2e7d32',t1T:'#2e7d32',enT:'#111111',slT:'#444444',sw:'#111111',buy:'#111111',sell:'#111111',ck:'#2e7d32',x:'#111111',keyF:'rgba(0,0,0,.07)',win:'#2e7d32',loss:'#111111',open:'#999999',num:'#111111'},
  color:{id:'color',bg:'#f5f5f5',up:'#f0f0f0',dn:'#5f5f63',bd:'#7a7a7e',pline:'#858487',tpL:'#0e8f7e',tpF:'rgba(14,143,126,.2)',slF:'rgba(229,56,79,.18)',enL:'#18b4c8',slL:'#e5384f',t1L:'#7b7e85',crtL:'#2a1f8f',crtW:1,crtF:'rgba(60,50,160,.07)',hiT:'CRT High',loT:'CRT Low',tpT:'#0e8f7e',t1T:'#555555',enT:'#0b8fa3',slT:'#c42f45',sw:'#ec6e00',buy:'#0e8f7e',sell:'#e5384f',ck:'#2f9e44',x:'#e5384f',keyF:null,win:'#0e8f7e',loss:'#e5384f',open:'#7b7e85',num:'#ec6e00'}};
@@ -531,7 +630,7 @@ function paintOv(){const w=$('chart').clientWidth,h=$('chart').clientHeight,dpr=
  pill=(s,x,y,col,sell)=>{c.font='700 11px system-ui,sans-serif';const tw=c.measureText(s).width+16,ry=sell?y-29:y+9;c.fillStyle=col;rr(x-tw/2,ry,tw,20,5);c.fill();c.beginPath();
   if(sell){c.moveTo(x-5,ry+20);c.lineTo(x,ry+25);c.lineTo(x+5,ry+20)}else{c.moveTo(x-5,ry);c.lineTo(x,ry-5);c.lineTo(x+5,ry)}c.fill();c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(s,x,ry+10.5)},
  ck=(x,y)=>{c.beginPath();c.strokeStyle=K.ck;c.lineWidth=2.4;c.moveTo(x-6,y);c.lineTo(x-2,y+4);c.lineTo(x+6,y-5);c.stroke()};
- if(cur.id!='crt'){const LA=RX.sigs[RX.sigs.length-1],lb=(s,x,y,al)=>{c.font='italic 700 11px ui-monospace,Menlo,monospace';c.fillStyle='#111';c.textAlign=al||'left';c.textBaseline='middle';c.fillText(s,x,y)};
+ if((cur.id=='amd'||cur.id=='smc')){const LA=RX.sigs[RX.sigs.length-1],lb=(s,x,y,al)=>{c.font='italic 700 11px ui-monospace,Menlo,monospace';c.fillStyle='#111';c.textAlign=al||'left';c.textBaseline='middle';c.fillText(s,x,y)};
   RX.sigs.forEach(s=>{const m=s.meta;if(!m||!m.amd)return;const b=s.side=='BUY',xs=X(s.i);
    if(s!==LA){const yc=Y(b?D[s.i].low:D[s.i].high);if(xs!=null&&yc!=null){const q=b?1:-1,win=s.st=='TP2'||s.st=='TP1 hit'||s.st=='TP1 then BE';c.fillStyle=s.st=='OPEN'?'#777':win?'#0e8f7e':'#e5384f';c.beginPath();c.moveTo(xs,yc+q*4);c.lineTo(xs-5,yc+q*12);c.lineTo(xs+5,yc+q*12);c.fill()}return}
    const ee=s.ei!=null?s.ei+.5:last+(pr.ext||7),xe=X(ee),yE=Y(s.entry),yS=Y(s.sl),y1=Y(s.tp1),y2=Y(s.tp2),xo=X(m.ocl.i),xh=X(m.olh.i),xl=X(m.lh.i),xm=X(m.m),yh=Y(m.olh.p),yo=Y(m.ocl.p),yl=Y(m.lh.p),yq=Y(m.qml),ysw=Y(m.sw.p),xsw=X(m.sw.i);
@@ -575,8 +674,8 @@ const saveUI=()=>{try{localStorage.setItem('ih_ui2',JSON.stringify({sym:SYM,tf:T
 const botCfg=()=>({breakEvenAfterTP1:BE,maxAgeCandles:3,watches:wlList().map(i=>{const S=SYMS[i];return{name:S[0].replace('/','')+'-'+cur.id,symbol:S[0],source:S[3]=='Crypto'?'binance':'twelvedata',tf:BI[TFI],indicator:cur.id,params:{...P[cur.id]}}})});
 const syncBtn=()=>{const b=$('live');if(b)b.hidden=$('src').value=='live'};
 function histHtml(S){const now=D[D.length-1].time,d0=new Date(now*1000);d0.setHours(0,0,0,0);
- const T=i=>D[i].time,L=S.map(s=>({t:T(s.i),t1:s.t1i!=null?T(s.t1i):null,e:s.ei!=null?T(s.ei):-1,st:s.st,R:s.R})),W=wkData(),wl=W&&W.tf==TFI?W.rows[SYMS[SYM][0]]:null,full=wl&&!wl.err;
- return WKH+wkTd('Today',wkCount(L,d0.getTime()/1000))+wkTd('One week'+(full?'':' (loaded candles only)'),wkCount(full?wl:L,now-7*86400))}
+ const T=i=>D[i].time,L=S.map(s=>({t:T(s.i),t1:s.t1i!=null?T(s.t1i):null,e:s.ei!=null?T(s.ei):-1,st:s.st,R:s.R})),W=wkData(),wl=W&&W.tf==TFI&&(!W.ind||W.ind==(cur.id||'crt'))?W.rows[SYMS[SYM][0]]:null,full=wl&&!wl.err,BW=wkBounds(now);
+ return WKH+wkTd('Today',wkCount(L,d0.getTime()/1000))+wkTd(wkTitle()+(full?'':' (loaded candles only)'),wkCount(full?wl:L,BW[0],BW[1]))}
 let ws=null,poll=null,FC=null,liveTok=0;
 const BI=['1m','5m','15m','30m','1h','4h','1d'],TI=['1min','5min','15min','30min','1h','4h','1day'];
 function stopLive(){liveTok++;if(ws){try{ws.onclose=null;ws.close()}catch(e){}ws=null}clearInterval(poll);poll=null;FC=null}
@@ -690,7 +789,9 @@ $('wlb').onclick=()=>{wlOn=!wlOn;try{localStorage.setItem('ih_wl',wlOn?'1':'0')}
 function wlLabel(){$('wlo').textContent=wlOne?'Scan: only '+SYMS[SYM][0]:'Scan: all 20 pairs';$('wlo').classList.toggle('on',!!wlOne)}
 try{$('wlp').value=localStorage.getItem('ih_pairs')||''}catch(e){}$('wlp').onchange=()=>{try{localStorage.setItem('ih_pairs',$('wlp').value.trim())}catch(e){}wlDraw()};
 $('wlo').onclick=()=>{wlOne=!wlOne;try{localStorage.setItem('ih_wlo',wlOne?'1':'0')}catch(e){}wlLabel();wlDraw()};
-$('wkb').onclick=wkRun;wlLabel();wkDraw();{const W=wkData();if(!W||W.tf!=TFI||Date.now()-W.at>6*36e5)setTimeout(wkRun,6000)}
+const wkLbl=()=>{$('wkd').textContent=wkDow()==1?'Week: Monday to Monday':'Week: Friday to Friday';$('wkw').textContent=wkWhich()?'Showing: last week':'Showing: this week'},wkRef=()=>{wkLbl();wkDraw();if(RX)$('hist').innerHTML=histHtml(RX.sigs)};
+$('wkd').onclick=()=>{try{localStorage.setItem('ih_wkd',wkDow()==1?'5':'1')}catch(e){}wkRef()};$('wkw').onclick=()=>{try{localStorage.setItem('ih_wkw',wkWhich()?'0':'1')}catch(e){}wkRef()};
+$('wkb').onclick=wkRun;wkLbl();wlLabel();wkDraw();{const W=wkData();if(!W||W.tf!=TFI||(W.ind&&W.ind!=(cur.id||'crt'))||Date.now()-W.at>6*36e5)setTimeout(wkRun,6000)}
 wlDraw();setInterval(()=>{if(wlOn)wlTick()},3000);
 $('ind').onchange=()=>{cur=ALL.find(x=>x.id==$('ind').value)||CRT;savedId=cur.id;save();drawParams();render(true)};
 $('wab').onclick=()=>{const b=$('wab');if(WAT)window.open('https://wa.me/?text='+encodeURIComponent(WAT),'_blank');else{b.textContent='No signal to share yet';setTimeout(()=>{b.textContent='Share on WhatsApp'},2000)}};

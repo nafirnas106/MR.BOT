@@ -1,11 +1,20 @@
 // Back-test of the CRT rule sets (4H CRT, 15m execution). Real market: GitHub > Actions > backtest > Run workflow. Demo data: BT_DEMO=1 node backtest.js
-const B=require('./bot.js'),IND=process.env.BT_IND=='smc'?'smc':'crt',I=B.IND[IND],DP=B.dpOf(I),fs=require('fs');
+const B=require('./bot.js'),IND=['smc','crtpro'].includes(process.env.BT_IND)?process.env.BT_IND:'crt',I=B.IND[IND],DP=B.dpOf(I),fs=require('fs');
 const CC=+(process.env.BT_COST_CRYPTO||0.10),CF=+(process.env.BT_COST_FOREX||0.02),DAYS=+(process.env.BT_DAYS||90),DEMO=!!process.env.BT_DEMO,TDK=process.env.TWELVEDATA_KEY||'';
 const CRYPTO=['BTC','ETH','BNB','SOL','XRP','ADA','DOGE','TRX','AVAX','LINK'],FX=['XAU/USD','EUR/USD','GBP/USD','USD/JPY','AUD/USD','USD/CAD','USD/CHF','NZD/USD','EUR/JPY','GBP/JPY'];
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const tdT=s=>Date.parse((s.length==10?s+'T00:00:00':s.replace(' ','T'))+'Z')/1000;
-const BASE=IND=='crt'?{...DP,htfMin:240}:{...DP};
-const SETS=IND=='smc'?[
+const BASE=IND=='crt'?{...DP,htfMin:240}:{...DP};   // CRT PRO and SMC bring their own defaults
+const SETS=IND=='crtpro'?[
+['A all 4 models',{}],
+['B 2-candle and 3-candle only',{mMulti:false,mInside:false}],
+['C 2-candle only (Model #1)',{m3:false,mMulti:false,mInside:false}],
+['D 3-candle only',{m2:false,mMulti:false,mInside:false}],
+['E multiple-candle and inside-bar only',{m2:false,m3:false}],
+['F all, stop beyond the sweep only',{slMode:'raid'}],
+['G all, key level not fresh (control)',{freshKL:false}],
+['H all, no key level (control)',{needKey:false}]
+]:IND=='smc'?[
 ['A no key level (control)',{poi:false,slMode:'qml'}],
 ['B SMC key level, stop beyond zone',{poi:true,slMode:'zone'}],
 ['C SMC key level, stop under QML',{poi:true,slMode:'qml'}],
@@ -40,12 +49,12 @@ async function main(){
  const cut=t0+(t1-t0)*.7,days=((t1-t0)/86400).toFixed(0);
  const rows=SETS.map((s,k)=>{const all=tally(res[k]),tr=tally(res[k].filter(x=>x.t<cut)),te=tally(res[k].filter(x=>x.t>=cut));return{name:s[0],all,tr,te}});
  const pc=(a,n)=>n?Math.round(a*100/n)+'%':'-',f=v=>(v>=0?'+':'')+v.toFixed(2);
- let o='# '+(IND=='smc'?'SMC back-test: sweep, key level, MSS (15m, key levels from 4H)':'CRT back-test: 4H CRT, 15m execution')+'\n'+(DEMO?'**DEMO data (random walk). Only the mechanics are tested here, win rates mean nothing.**\n':'Real market data. Costs are included: crypto '+CC+'% and forex '+CF+'% of the price per trade (round trip), no slippage.\n')+'\nPairs tested: '+used.length+' ('+used.join(', ')+') over about '+days+' days. First 70% of the time = training, last 30% = test.\n\n';
+ let o='# '+(IND=='crtpro'?'CRT PRO back-test: 4 models, fresh key level (4H CRT, 15m execution)':IND=='smc'?'SMC back-test: sweep, key level, MSS (15m, key levels from 4H)':'CRT back-test: 4H CRT, 15m execution')+'\n'+(DEMO?'**DEMO data (random walk). Only the mechanics are tested here, win rates mean nothing.**\n':'Real market data. Costs are included: crypto '+CC+'% and forex '+CF+'% of the price per trade (round trip), no slippage.\n')+'\nPairs tested: '+used.length+' ('+used.join(', ')+') over about '+days+' days. First 70% of the time = training, last 30% = test.\n\n';
  o+='| Rule set | Trades | TP1 hit | TP2 hit | SL hit | Net R | Avg R (95% range) | Training avg R | Test avg R |\n|---|---|---|---|---|---|---|---|---|\n';
  rows.forEach(r=>{o+='| '+r.name+' | '+r.all.n+' | '+(r.all.a+r.all.p)+' ('+pc(r.all.a+r.all.p,r.all.n)+') | '+r.all.a+' ('+pc(r.all.a,r.all.n)+') | '+r.all.l+' ('+pc(r.all.l,r.all.n)+') | '+f(r.all.R)+' | '+f(r.all.avg)+' (+/-'+r.all.ci.toFixed(2)+') | '+(r.tr.n?f(r.tr.avg):'-')+' ('+r.tr.n+') | '+(r.te.n?f(r.te.avg):'-')+' ('+r.te.n+') |\n'});
- const ctl=r=>r.name.startsWith(IND=='smc'?'A':'G'),cand=rows.filter(r=>!ctl(r)&&r.tr.n>=20&&r.te.n>=10&&r.tr.avg>0&&r.te.avg>0),ok=cand.filter(r=>r.all.n>=30&&r.all.avg-r.all.ci>0).sort((a,b)=>b.te.R-a.te.R);
+ const ctl=r=>r.name.includes('control'),cand=rows.filter(r=>!ctl(r)&&r.tr.n>=20&&r.te.n>=10&&r.tr.avg>0&&r.te.avg>0),ok=cand.filter(r=>r.all.n>=30&&r.all.avg-r.all.ci>0).sort((a,b)=>b.te.R-a.te.R);
  o+='\nR = profit in units of the stop-loss distance (TP1 closes half, the rest runs to TP2, break-even after TP1). Net R and the averages are after costs. The range is the 95% uncertainty of the average: if it includes zero, the edge is not proven.\n';
  o+=DEMO?'\nBest rule set: not decided on demo data. Run it on the real market.\n':ok.length?'\nBest rule set: **'+ok[0].name+'** (positive in training and in test, and its 95% range stays above zero).\n':cand.length?'\nNo rule set has a proven edge after costs. Positive in both training and test, but not proven: '+cand.map(r=>r.name).join('; ')+'. Forward-test on demo only.\n':'\nNo rule set was positive in both training and test after costs. Do not trade these rules.\n';
- o+='\nTrades by market (rule set '+(IND=='smc'?'B':'C')+'):\n';['crypto','forex'].forEach(m=>{const t=tally(res[IND=='smc'?1:2].filter(x=>x.kind==m));o+='- '+m+': '+t.n+' trades, TP1 or better '+pc(t.a+t.p,t.n)+', SL '+pc(t.l,t.n)+', net '+f(t.R)+' R\n'});
+ o+='\nTrades by market (rule set '+(IND=='smc'?'B':IND=='crtpro'?'A':'C')+'):\n';['crypto','forex'].forEach(m=>{const t=tally(res[IND=='smc'?1:IND=='crtpro'?0:2].filter(x=>x.kind==m));o+='- '+m+': '+t.n+' trades, TP1 or better '+pc(t.a+t.p,t.n)+', SL '+pc(t.l,t.n)+', net '+f(t.R)+' R\n'});
  console.log(o);fs.writeFileSync('backtest-result.md',o);if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,o)}
 main().catch(e=>{console.log(e);process.exit(1)});
