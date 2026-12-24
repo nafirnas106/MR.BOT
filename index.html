@@ -322,7 +322,7 @@ function render(fit){try{const K=kpal();if(K.id!=LSTY){LSTY=K.id;theme()}}catch(
  $('hist').innerHTML=histHtml(R.sigs);
  $('tb').innerHTML='<tr><th>Time</th><th>Side</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>Status</th><th>R</th></tr>'+R.sigs.slice().reverse().map(s=>`<tr><td>${tm(D[s.i].time)}</td><td class="${s.side}">${s.side}</td><td>${f(s.entry)}</td><td>${f(s.sl)}</td><td>${f(s.tp1)}</td><td>${f(s.tp2)}</td><td class="${cls(s.st)}">${s.st}</td><td>${s.R==null?'-':s.R.toFixed(1)}</td></tr>`).join('');
  if(L&&L.i==D.length-1){const k=($('src').value=='live'?(L.meta&&L.meta.amd?'amd':'crt'):'demo')+':'+SYMS[SYM][0]+':'+TFI+':'+D[L.i].time;if(!alerted.has(k)){alerted.add(k);if(!seen(k))fire(L)}}
- RX=R;ovD=1;hdrUpd(L);if($('src').value=='live')try{nfCheck(R.sigs||[],SYM,D);flSync(R.sigs||[])}catch(e){}if(fit)focusView(L);paper()}
+ RX=R;ovD=1;hdrUpd(L);if($('src').value=='live')try{nfCheck(R.sigs||[],SYM,D)}catch(e){}if(fit)focusView(L);paper()}
 function ensureP(x){P[x.id]=P[x.id]||{};x.params.forEach(([k,,d])=>{if(P[x.id][k]===undefined)P[x.id][k]=d})}
 function drawParams(){const b=$('params');b.innerHTML='';cur.params.forEach(([k,n,d,o])=>{const l=document.createElement('label'),bo=typeof d=='boolean';let i;
  if(o){i=document.createElement('select');o.forEach(v=>i.add(new Option(v,v)));i.value=P[cur.id][k]}
@@ -584,35 +584,52 @@ const saveUI=()=>{try{localStorage.setItem('ih_ui2',JSON.stringify({sym:SYM,tf:T
 const botCfg=()=>({breakEvenAfterTP1:BE,maxAgeCandles:3,watches:wlList().map(i=>{const S=SYMS[i];return{name:S[0].replace('/','')+'-'+cur.id,symbol:S[0],source:S[3]=='Crypto'?'binance':'twelvedata',tf:BI[TFI],indicator:cur.id,params:{...P[cur.id]}}})});
 const syncBtn=()=>{const b=$('live');if(b)b.hidden=$('src').value=='live'};
 function wkDays(L,from,to){const o=[0,1,2,3,4].map(()=>({n:0,a:0,b:0,l:0,be:0,net:0}));L.forEach(s=>{if(!(s.t>=from&&s.t<to))return;const k=new Date(s.t*1000).getUTCDay()-1;if(k<0||k>4)return;const c=o[k];c.n++;if(s.t1!=null)c.a++;if(s.st=='TP2')c.b++;else if(s.st=='SL')c.l++;else if(s.st=='TP1 then BE'||s.st=='TP1 then SL')c.be++;c.net+=s.R||0});return o}
-let FLD=null;
-function flLoad(){if(FLD)return FLD;try{FLD=JSON.parse(localStorage.getItem('ih_fl')||'null')}catch(e){FLD=null}return FLD||(FLD={})}
-function flSave(){try{localStorage.setItem('ih_fl',JSON.stringify(FLD))}catch(e){}}
-function flAcc(){const sym=SYMS[SYM],k=sym[0],L=flLoad();if(!L[k]){const st=sym[3]=='Crypto'?10:2000;L[k]={start:st,bal:st,pos:null,closed:[],last:0}}return L[k]}
-// Live demo: 0.01 lot on a $2000 demo for forex and gold, $10 margin at 10x ($100 position) for crypto. Runs only while the live feed is on.
-function flSync(sigs){if(!D.length)return;const a=flAcc(),by={},cr=SYMS[SYM][3]=='Crypto',gold=/XAU/.test(SYMS[SYM][0]);sigs.forEach(s=>by[s.i]=s);
- if(!a.last){a.last=D[D.length-1].time;flSave();return}
- for(let j=0;j<D.length;j++){const x=D[j];if(x.time<=a.last)continue;
-  if(a.pos){const p=a.pos,dir=p.dir,b=dir>0,rem=p.t1?p.u/2:p.u;let end=0,g=0;
-   const sv=(p.t1&&BE)?p.entry:p.sl;
-   if(b?x.low<=sv:x.high>=sv){g=rem*(sv-p.entry)*dir;p.res=p.t1?(BE?'TP1, then break-even':'TP1, then SL'):'SL';end=1}
+function flStarts(){try{return JSON.parse(localStorage.getItem('ih_fl2')||'{}')}catch(e){return{}}}
+function flStartT(si){const v=flStarts()[SYMS[si][0]];return v!=null?v:(D.length?D[0].time:0)}
+// Demo account for the open chart: replays the chart's signals with a fixed lot. Forex and gold: 0.01 lot on $50. Crypto: $10 margin at 10x ($100 position).
+function flReplay(S,si,startT){const sym=SYMS[si],cr=sym[3]=='Crypto',gold=/XAU/.test(sym[0]),start=cr?10:50,by={};
+ const a={start,bal:start,pos:null,closed:[],lot:cr?'$10 at 10x':(gold?'0.01 lot (1 oz)':'0.01 lot'),units:cr?null:(gold?1:1000)};
+ S.forEach(s=>by[s.i]=s);
+ for(let j=0;j<D.length;j++){const x=D[j];if(x.time<startT)continue;
+  if(a.pos){const p=a.pos,dir=p.dir,b=dir>0,rem=p.t1?p.u/2:p.u;let end=0,g=0;const sv=(p.t1&&BE)?p.entry:p.sl;
+   if(b?x.low<=sv:x.high>=sv){g=rem*(sv-p.entry)*dir;p.res=p.t1?(BE?'TP1 then break-even':'TP1 then SL'):'SL';end=1}
    else if(b?x.high>=p.tp2:x.low<=p.tp2){if(!p.t1){g+=p.u/2*(p.tp1-p.entry)*dir;p.t1=1}g+=p.u/2*(p.tp2-p.entry)*dir;p.res='TP2 hit';end=1}
-   else if(!p.t1&&(b?x.high>=p.tp1:x.low<=p.tp1)){g=p.u/2*(p.tp1-p.entry)*dir;p.t1=1}
+   else if(!p.t1&&(b?x.high>=p.tp1:x.low<=p.tp1)){g=p.u/2*(p.tp1-p.entry)*dir;p.t1=1;p.res='TP1 hit'}
    a.bal+=g;p.pnl+=g;if(end){p.close=x.time;a.closed.push(p);a.pos=null}}
   const s=by[j];
-  if(!a.pos&&s&&Math.abs(s.entry-s.sl)>0){const u=cr?100/s.entry:(gold?1:1000);
-   a.pos={dir:s.side=='BUY'?1:-1,side:s.side,entry:s.entry,sl:s.sl,tp1:s.tp1,tp2:s.tp2,u,t1:0,pnl:0,open:x.time,res:'OPEN'}}}
- a.last=D[D.length-1].time;flSave()}
-function flHtml(){const sym=SYMS[SYM],a=flAcc(),cr=sym[3]=='Crypto',lot=cr?'$10 margin at 10x ($100 position)':(/XAU/.test(sym[0])?'0.01 lot (1 oz)':'0.01 lot');
- const wins=a.closed.filter(t=>t.pnl>0).length;let run=a.start,body='';
- a.closed.forEach(t=>{run+=t.pnl;body+=`<tr><td>${tm(t.open)}</td><td>${t.side}</td><td>${f(t.entry)}</td><td>${f(t.sl)}</td><td>${f(t.tp1)}</td><td>${f(t.tp2)}</td><td>${t.res}</td><td class="${t.pnl>=0?'up':'dn'}">${t.pnl.toFixed(2)}</td><td>${run.toFixed(2)}</td></tr>`});
- if(a.pos){const p=a.pos,u=p.t1?p.u/2:p.u,un=D.length?u*(D[D.length-1].close-p.entry)*p.dir:0;body+=`<tr><td>${tm(p.open)}</td><td>${p.side}</td><td>${f(p.entry)}</td><td>${f(p.sl)}</td><td>${f(p.tp1)}</td><td>${f(p.tp2)}</td><td>OPEN${p.t1?' (TP1 hit)':''}</td><td class="${un>=0?'up':'dn'}">${un.toFixed(2)}</td><td>${(run+un).toFixed(2)}</td></tr>`}
- const head=`Live demo account · ${sym[0]} · ${lot} · start $${a.start} · balance $${run.toFixed(2)} · ${a.closed.length} closed, ${wins} winners`;
- return `<p class="note">${head} <button onclick="flReset()">Reset demo account</button></p><table><tr><th>Time</th><th>Side</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>Result</th><th>P&amp;L $</th><th>Balance $</th></tr>${body||'<tr><td colspan="9">No live trades yet. Trades are recorded while the live market is open.</td></tr>'}</table>`}
-function flReset(){const L=flLoad();delete L[SYMS[SYM][0]];flSave();if(RX&&$('hist'))$('hist').innerHTML=histHtml(RX.sigs)}
-function histHtml(S){const now=D[D.length-1].time,BW=wkBounds(now),d0=new Date(now*1000);d0.setHours(0,0,0,0);
- const T=i=>D[i].time,L=S.map(s=>({t:T(s.i),t1:s.t1i!=null?T(s.t1i):null,e:s.ei!=null?T(s.ei):-1,st:s.st,R:s.R})),W=wkData(),wl=W&&W.tf==TFI&&(!W.ind||W.ind==(cur.id||'crt'))?W.rows[SYMS[SYM][0]]:null,full=wl&&!wl.err,src=full?wl:L,days=wkDays(src,BW[0],BW[1]),tot={n:0,a:0,b:0,l:0,be:0,net:0};
- days.forEach(c=>Object.keys(tot).forEach(k=>tot[k]+=c[k]));
- return WKH.replace('Period','Day')+wkTd('Today',wkCount(L,d0.getTime()/1000))+['Mon','Tue','Wed','Thu','Fri'].map((nm,k)=>wkTd(nm,days[k])).join('')+wkTd('Total (week)',tot)+'<p class="note">'+wkTitle()+(full?'':' (loaded candles only)')+'</p>'+flHtml()}
+  if(!a.pos&&s&&Math.abs(s.entry-s.sl)>0){const u=cr?100/s.entry:a.units;
+   a.pos={dir:s.side=='BUY'?1:-1,side:s.side,entry:s.entry,sl:s.sl,tp1:s.tp1,tp2:s.tp2,u,t1:0,pnl:0,open:x.time,res:'OPEN',risk:Math.abs(s.entry-s.sl)*u}}}
+ return a}
+function flHtml(S){const si=SYM,sym=SYMS[si],a=flReplay(S,si,flStartT(si)),last=D.length?D[D.length-1].close:0;
+ let run=a.start,body='';const fm=v=>v.toFixed(2);
+ a.closed.forEach(t=>{run+=t.pnl;body+=`<tr><td>${tm(t.open)}</td><td>${t.side}</td><td>${a.lot}</td><td>${f(t.entry)}</td><td>${f(t.sl)}</td><td>${f(t.tp1)}</td><td>${f(t.tp2)}</td><td>$${fm(t.risk)}</td><td>${t.res}</td><td class="${t.pnl>=0?'up':'dn'}">${t.pnl>=0?'+':''}$${fm(t.pnl)}</td><td>$${fm(run)}</td></tr>`});
+ if(a.pos){const p=a.pos,rem=p.t1?p.u/2:p.u,un=p.pnl+rem*(last-p.entry)*p.dir;run+=un;
+  body+=`<tr><td>${tm(p.open)}</td><td>${p.side}</td><td>${a.lot}</td><td>${f(p.entry)}</td><td>${f(p.sl)}</td><td>${f(p.tp1)}</td><td>${f(p.tp2)}</td><td>$${fm(p.risk)}</td><td>${p.t1?'TP1 hit, open':'OPEN'}</td><td class="${un>=0?'up':'dn'}">${un>=0?'+':''}$${fm(un)}</td><td>$${fm(run)}</td></tr>`}
+ const all=a.closed.concat(a.pos?[a.pos]:[]),n=all.length,c=k=>all.filter(t=>t.res==k).length,tp1=all.filter(t=>t.t1).length,pl=run-a.start;
+ const head=`Demo account · ${sym[0]} · lot ${a.lot} · start $${fm(a.start)} · balance $${fm(run)} (P&L ${pl>=0?'+':''}$${fm(pl)}, ${(pl/a.start*100).toFixed(2)}%) · ${n} trades · TP1 hit ${tp1} · TP2 ${c('TP2 hit')} · SL ${c('SL')} · break-even ${c('TP1 then break-even')} · stopped after TP1 ${c('TP1 then SL')}`;
+ const tbl=`<table><tr><th>Time</th><th>Side</th><th>Lot</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>Risk $</th><th>Result</th><th>P&amp;L $</th><th>Balance $</th></tr>${body||'<tr><td colspan="11">No trades on this chart yet</td></tr>'}</table>`;
+ return `<p class="note">${head} <button onclick="flReset()">Reset demo account</button></p>${tbl}`}
+function flReset(){const st=flStarts();st[SYMS[SYM][0]]=D[D.length-1].time;try{localStorage.setItem('ih_fl2',JSON.stringify(st))}catch(e){}if(RX&&$('hist'))$('hist').innerHTML=histHtml(RX.sigs)}
+function monStart(now){const x=new Date(now*1000),back=(x.getUTCDay()+6)%7;return Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()-back)/1000}
+function histHtml(S){
+ const now=D[D.length-1].time,mon=monStart(now),si=SYM,sym=SYMS[si],rs=flStarts()[sym[0]]||0,startT=Math.max(mon,rs),last=D[D.length-1].close;
+ const a=flReplay(S,si,startT),fm=v=>v.toFixed(2),MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DN=['Monday','Tuesday','Wednesday','Thursday','Friday'];
+ // per trade: P&L shown and balance after it
+ let c=a.start;a.closed.forEach(t=>{c+=t.pnl;t.bal=c;t.shown=t.pnl});
+ if(a.pos){const p=a.pos,rem=p.t1?p.u/2:p.u,un=rem*(last-p.entry)*p.dir;p.shown=p.pnl+un;p.bal=c+p.shown}
+ const trades=a.closed.concat(a.pos?[a.pos]:[]),dayOf=t=>Math.floor((t.open-mon)/86400),today=Math.floor((now-mon)/86400);
+ const n=trades.length,c2=k=>trades.filter(t=>t.res==k).length,tp1=trades.filter(t=>t.t1).length,bal=a.pos?a.pos.bal:c,pl=bal-a.start;
+ const fmt=t=>tm(t.open);
+ let h=`<tr><th>Day</th><th>Time</th><th>Side</th><th>Lot</th><th>Entry</th><th>SL</th><th>TP1</th><th>TP2</th><th>Risk $</th><th>Result</th><th>P&amp;L $</th><th>Balance $</th></tr>`;
+ h+=`<tr class="dayrow"><td colspan="12">Demo account · ${sym[0]} · lot ${a.lot} · start $${fm(a.start)} (from Monday 00:00 UTC) · balance $${fm(bal)} (P&amp;L ${pl>=0?'+':''}$${fm(pl)}, ${(pl/a.start*100).toFixed(2)}%) · ${n} trades · TP1 hit ${tp1} · TP2 ${c2('TP2 hit')} · SL ${c2('SL')} · break-even ${c2('TP1 then break-even')} · stopped after TP1 ${c2('TP1 then SL')} <button onclick="flReset()">Reset demo account</button></td></tr>`;
+ for(let k=0;k<5;k++){
+  const dt=new Date((mon+k*86400)*1000),lbl=`${DN[k]} ${dt.getUTCDate()} ${MN[dt.getUTCMonth()]}`;
+  if(k>today){h+=`<tr class="dayrow"><td colspan="12">${lbl} · upcoming</td></tr>`;continue}
+  const ts=trades.filter(t=>dayOf(t)==k),risk=ts.reduce((x,t)=>x+t.risk,0),dp=ts.reduce((x,t)=>x+t.shown,0);
+  h+=`<tr class="dayrow"><td colspan="12">${lbl} · ${ts.length} trade${ts.length==1?'':'s'}${ts.length?` · risk $${fm(risk)} · P&amp;L ${dp>=0?'+':''}$${fm(dp)}`:' · no trades'}</td></tr>`;
+  ts.forEach(t=>{const open=!t.close,res=open?(t.t1?'TP1 hit, open':'OPEN'):t.res,cl=t.shown>=0?'up':'dn';
+   h+=`<tr><td>${DN[k].slice(0,3)}</td><td>${fmt(t)}</td><td>${t.side}</td><td>${a.lot}</td><td>${f(t.entry)}</td><td>${f(t.sl)}</td><td>${f(t.tp1)}</td><td>${f(t.tp2)}</td><td>$${fm(t.risk)}</td><td>${res}</td><td class="${cl}">${t.shown>=0?'+':''}$${fm(t.shown)}</td><td>$${fm(t.bal)}</td></tr>`})}
+ return h}
 let ws=null,poll=null,FC=null,liveTok=0;
 const BI=['1m','5m','15m','30m','1h','4h','1d'],TI=['1min','5min','15min','30min','1h','4h','1day'];
 function stopLive(){liveTok++;if(ws){try{ws.onclose=null;ws.close()}catch(e){}ws=null}clearInterval(poll);poll=null;FC=null}
