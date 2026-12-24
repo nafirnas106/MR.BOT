@@ -499,11 +499,12 @@ function wkTd(nm,c){const pc=k=>c.n?' ('+Math.round(k*100/c.n)+'%)':'';return `<
 let WK=null;
 function wkData(){if(WK)return WK;try{WK=JSON.parse(localStorage.getItem('ih_wk')||'null')}catch(e){WK=null}return WK}
 const tdT=s=>Date.parse((s.length==10?s+'T00:00:00':s.replace(' ','T'))+'Z')/1000;
+async function fetchRetry(u){for(let k=0;k<3;k++){try{return await fetch(u)}catch(e){if(k==2)throw e;await new Promise(r=>setTimeout(r,4000))}}}
 async function wkFetch(i,need){const S=SYMS[i];let out=[];
- if(S[3]=='Crypto'){let end=Date.now();while(out.length<need){const r=await fetch('https://data-api.binance.vision/api/v3/klines?symbol='+S[0].split('/')[0]+'USDT&interval='+BI[TFI]+'&limit=1000&endTime='+end),a=await r.json();if(!Array.isArray(a))throw new Error(a.msg||'no data');if(!a.length)break;
+ if(S[3]=='Crypto'){let end=Date.now();while(out.length<need){const r=await fetchRetry('https://data-api.binance.vision/api/v3/klines?symbol='+S[0].split('/')[0]+'USDT&interval='+BI[TFI]+'&limit=1000&endTime='+end),a=await r.json();if(!Array.isArray(a))throw new Error(a.msg||'no data');if(!a.length)break;
   out=a.map(x=>({time:Math.floor(x[0]/1000),open:+x[1],high:+x[2],low:+x[3],close:+x[4]})).concat(out);end=a[0][0]-1;if(a.length<1000)break}}
  else{let key='';try{key=localStorage.getItem('ih_td')||''}catch(e){}if(!key)throw new Error('Twelve Data key needed');
-  const r=await fetch('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(S[0])+'&interval='+TI[TFI]+'&outputsize='+Math.min(5000,need)+'&timezone=UTC&apikey='+key),j=await r.json();if(j.status=='error'||!j.values)throw new Error(j.message||'no data');
+  const r=await fetchRetry('https://api.twelvedata.com/time_series?symbol='+encodeURIComponent(S[0])+'&interval='+TI[TFI]+'&outputsize='+Math.min(5000,need)+'&timezone=UTC&apikey='+key),j=await r.json();if(j.status=='error'||!j.values)throw new Error(j.message||'no data');
   out=j.values.slice().reverse().map(x=>({time:Math.floor(tdT(x.datetime)),open:+x.open,high:+x.high,low:+x.low,close:+x.close}))}
  out.pop();return out}
 async function wkRun(){if(wkBusy)return;wkBusy=1;const m=$('wkm'),I=ALL.find(x=>x.id==cur.id)||CRT,pr=P[I.id]||P.crt,hm=pr.htfMin||pr.poiTf||240,need=Math.min(5000,Math.ceil((15*86400+36*hm*60)/TFS[TFI])+50),rows={};let bad=0;
