@@ -118,7 +118,7 @@ const CRT={id:'crt',name:'CRT: Range, Raid, Run (CISD)',calc:crtCalc,params:[['h
 
 const pipSz=(si=SYM)=>{const n=SYMS[si][0];return n.startsWith('XAU')?.1:n.startsWith('XAG')?.01:n.includes('JPY')?.01:SYMS[si][3]=='Forex'?.0001:1};
 function sigMsg(s,si,d){si=si==null?SYM:si;d=d||D;const b=s.side=='BUY',m=s.meta||{},pz=pipSz(si),pp=v=>SYMS[si][3]=='Crypto'?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips';
- return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):m.pro?crtHl(P.crt.htfMin)+' CRT PRO · '+m.model:crtHl(P.crt.htfMin)+' CRT')+' · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
+ return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):m.pro?crtHl(P.crt.htfMin)+' CRT PRO PLUS · '+m.model:crtHl(P.crt.htfMin)+' CRT')+' · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
 const KLT={FVG:'FVG: விலை வேகமாகச் சென்று விட்டுச் சென்ற இடைவெளி',IFVG:'IFVG: உடைந்த FVG எதிர்த் திசையில் தடை/ஆதரவாக மாறியது',OB:'Order Block: பெரிய ஆர்டர் இருந்த கேண்டில் பகுதி',BB:'Breaker Block: உடைந்த Order Block எதிர்த் திசை மண்டலமாக மாறியது',RB:'Rejection Block: நீண்ட திரி உள்ள கேண்டில், விலை நிராகரித்த இடம்',OHP:'OHP: பழைய உயர்வு எடுக்கப்பட்ட இடம்',OLP:'OLP: பழைய தாழ்வு எடுக்கப்பட்ட இடம்'};
 function smcWhy(s,si,d){const m=s.meta,b=s.side=='BUY',z=m.poi;
  return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+')\n\n'
@@ -136,7 +136,7 @@ function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s
  +'🎯 இலக்கு: '+lab+' CRT '+(b?'உயர்வு':'தாழ்வு')+' '+f(s.tp2)+'.\n'
  +(k?'🔑 Key level: '+KLT[k.t]+' ('+(k.bot==k.top?f(k.bot):f(k.bot)+' – '+f(k.top))+'). Sweep இந்த key level-ஐ தொட்டு திரும்பியதால் ட்ரேட் எடுக்கப்பட்டது.':'🔑 Key level: எதுவும் இல்லை, CRT விதிகள் மட்டும் பூர்த்தியானது.')}
 function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz=pipSz(si),cr=SYMS[si][3]=='Crypto',
- mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',m=s.meta||{},h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):m.pro?crtHl(P.crt.htfMin)+' CRT PRO · '+m.model:crtHl(P.crt.htfMin)+' CRT');
+ mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',m=s.meta||{},h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):m.pro?crtHl(P.crt.htfMin)+' CRT PRO PLUS · '+m.model:crtHl(P.crt.htfMin)+' CRT');
  return st=='TP2'?'🎯 <b>TP2 hit</b> · '+h+'\n+'+mv(s.tp2)
  :st=='SL'?'❌ <b>SL hit</b> · '+h+'\n−'+mv(s.sl)
  :st=='TP1 hit'?'✅ <b>TP1 hit</b> · '+h+'\n+'+mv(s.tp1)+(BE?'\nStop moved to entry (break-even)':'')
@@ -231,24 +231,28 @@ function m1step(st,i,d,ref,c2,up){const sg=up?1:-1,Hh=q=>up?d[q].high:-d[q].low,
  if(i>x.mi&&C(i)<x.ml)return{side:up?'SELL':'BUY',ml:sg*x.ml,mi:x.mi,oh:sg*x.oh.p,ohI:x.oh.i,tb:x.tb};   // a BODY closes beyond Model #1: entry (a wick is not enough)
  return null}
 function tapped(H,j,z){const o=H.findIndex(x=>x.i0==z.i);if(o<0)return false;for(let q=o+3;q<=j-2;q++)if(z.kind=='S'?H[q].h>=z.bot:H[q].l<=z.top)return true;return false}
-// CRT PRO (4 models: 2-candle, 3-candle, multiple-candle, inside-bar). Key levels: old high/low purged, FVG, OB, rejection block. The old CRT indicator is not touched.
-const KPRO={klLook:30,kOHP:1,kOLP:1,kRB:1,kOB:1,kFVG:1,kIFVG:0,kBB:0};
-function klPick2(H,j,ref,b,ex,fresh,en,c2c,tl){if(j<3)return null;const rng=ref.h-ref.l,tol=(tl||0)/100*rng;let kz=null;
- for(const z of klZones(H,j,KPRO)){const sl=z.top==z.bot?.3*rng:.1*(z.top-z.bot);
-  if(Math.min(z.top,ref.h)-Math.max(z.bot,ref.l)>.1*rng)continue;          // the range candle must not sit inside the key level
-  if(b?!(en>z.top&&c2c>z.top):!(en<z.bot&&c2c<z.bot))continue;               // wick only: entry (and the sweep candle close) back outside the key level
-  if(fresh&&tapped(H,j,z))continue;                                         // the key level must be untouched before the range candle
+// CRT PRO PLUS: the 6 CRT setups from the reference slides, one engine. Replaces CRT PRO (the old CRT indicator is not touched).
+// 1 Classic (3 candles: range, sweep, entry candle) | 2 Two candle (entry inside the sweep candle) | 3 Inside bar | 4 Multiple candle | 5 Double purge | 6 Continuation
+const KSET={klLook:30,kOHP:1,kOLP:1,kRB:1,kOB:1,kFVG:1,kIFVG:0,kBB:0};   // only OHP, OLP, FVG, OB, RB (CRT key level chart). IFVG and breaker are not used
+function klPickS(H,j,ref,b,ex,fresh,en,c2c,tl){if(j<3)return null;const rng=ref.h-ref.l,tol=(tl||0)/100*rng;let kz=null;
+ for(const z of klZones(H,j,KSET)){const sl=z.top==z.bot?.3*rng:.1*(z.top-z.bot);
+  if(Math.min(z.top,ref.h)-Math.max(z.bot,ref.l)>.1*rng)continue;                // the range candle must not sit inside the key level
+  if(b?!(en>z.top&&c2c>z.top):!(en<z.bot&&c2c<z.bot))continue;                  // wick only: entry back outside the key level
+  if(fresh&&tapped(H,j,z))continue;                                              // key level must be untouched before the range candle
+  if(z.t=='OB'){const ko=H.findIndex(x=>x.i0==z.i);if(ko<0)continue;const bull=H[ko].c>H[ko].o;if(b?bull:!bull)continue}   // sell CRT: OB must be a buy candle. buy CRT: OB must be a sell candle
   if(b){if(z.kind=='B'&&z.bot<=ref.l+.1*rng&&ex<=z.top+tol&&ex>=z.bot-sl-tol&&(!kz||z.top>kz.top))kz=z}
   else if(z.kind=='S'&&z.top>=ref.h-.1*rng&&ex>=z.bot-tol&&ex<=z.top+sl+tol&&(!kz||z.bot<kz.bot))kz=z}
  return kz}
-function crtProCalc(d,p){
+function crtSetCalc(d,p){
  const n=d.length,S=[],bs=n>1?d[1].time-d[0].time:900,hs=p.htfMin*60;
  if(n<10||bs*4>hs)return{lines:[],sigs:S,marks:[],note:'The chart timeframe must be at most a quarter of the high timeframe'};
  const H=[],hi=new Array(n),need=Math.floor(hs/bs*.9),lab=crtHl(p.htfMin),md=String(p.candles||'both'),maxG=Math.max(1,(p.maxGap|0)+1);
  for(let i=0;i<n;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=H[H.length-1];
   if(!h||h.k!=k){h={k,t0:k*hs-o3,i0:i,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close,cnt:0};H.push(h)}
   h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close;h.cnt++;hi[i]=H.length-1}
- const t0=q=>H[q].t0,hr=q=>nyHour(H[q].t0,p),tsOn=p.htfMin==240&&p.timeSet&&p.timeSet!='off',tsOk=q=>!tsOn||(p.timeSet.includes('A')&&hr(q)==5)||(p.timeSet.includes('B')&&hr(q)==17);
+ const t0=q=>H[q].t0,hr=q=>nyHour(H[q].t0,p),tsOn=p.htfMin==240&&p.timeSet&&p.timeSet!='off';
+ // timeSet: A = candles starting 1am, 5am, 9am New York. B = 1pm, 5pm, 9pm New York.
+ const tsOk=q=>{if(!tsOn)return true;const h=hr(q);return (p.timeSet.includes('A')&&[1,5,9].includes(h))||(p.timeSet.includes('B')&&[13,17,21].includes(h))};
  const inside=(r,m)=>H[m].h<=H[r].h&&H[m].l>=H[r].l,closeIn=(r,m)=>{const x=Math.max(H[m].o,H[m].c),y=Math.min(H[m].o,H[m].c);return x<=H[r].h&&y>=H[r].l};
  const mkSt=(j,g)=>{let ref=null,model='';
   if(j-g>=0&&H[j-g].cnt>=need&&H[j].k-H[j-g].k===g){
@@ -264,52 +268,76 @@ function crtProCalc(d,p){
  for(let i=0;i<n;i++){
   const c=d[i],j=hi[i];
   live=live.filter(s=>!step(s,c,i));
-  if(j!=cur){cur=j;B=A;A=[];for(let g=1;g<=maxG;g++){const s=mkSt(j,g);if(s.ref)A.push(s)}}   // A: this candle as the sweep candle. B: the candles before it, still followed in the next candle
+  if(j!=cur){cur=j;B=A;A=[];for(let g=1;g<=maxG;g++){const s=mkSt(j,g);if(s.ref)A.push(s)}}
   A.forEach(s=>upd(s,c,i));B.forEach(s=>upd(s,c,i));
   const cands=[];if(md!='3')A.forEach(s=>cands.push([s,false]));if(md!='2')B.forEach(s=>cands.push([s,true]));
   for(const [st,m3] of cands){
    if(!st.ref||st.done||fired.has(st.j))continue;
-   if(st.g==1&&(m3?p.m3===false:p.m2===false))continue;                      // model 1 = 2-candle (entry in the sweep candle), model 2 = 3-candle (entry in the next candle)
-   const ref=st.ref,j2=st.j,c2=H[j2],M1=p.entry!='cisd'&&!m3;
-   const raidD=st.lo<ref.l,raidU=st.hi>ref.h;
-   if(raidD==raidU)continue;
+   if(st.g==1&&(m3?p.m3===false:p.m2===false))continue;                       // m2 = Two candle, m3 = Classic
+   const ref=st.ref,j2=st.j,c2=H[j2],rng=ref.h-ref.l,raidD=st.lo<ref.l,raidU=st.hi>ref.h;
+   // ---- Model 6: Continuation. The sweep candle CLOSED beyond the range and never came back. Trade the retrace to its middle.
+   if(raidD!=raidU&&p.mCont!==false&&cur!=j2&&H[cur].k-c2.k===1&&(raidD?c2.c<ref.l:c2.c>ref.h)){
+    const sell=raidD,mid=(c2.o+c2.c)/2,from=H[cur].i0;
+    let touched=false;for(let q=from;q<i;q++){if(sell?d[q].high>=mid:d[q].low<=mid){touched=true;break}}
+    if(!touched||!(sell?c.close<mid:c.close>mid))continue;
+    if(sell?p.useSell===false:p.useBuy===false)continue;
+    const en=c.close,sl=sell?st.hi*(1+p.slBuf/100):st.lo*(1-p.slBuf/100),ct=p.contTP>0?p.contTP:1;
+    const tp=sell?ref.l-ct*rng:ref.h+ct*rng,rr=(sell?en-tp:tp-en)/Math.abs(en-sl);
+    if(!(rr>0)||rr<p.minRR)continue;
+    const side=sell?'SELL':'BUY',s=mk(d,i,side,en,sl,Math.min(1,rr),rr);
+    s.st='OPEN';s.txt=side+' | '+lab+' CRT PRO PLUS · Continuation';
+    s.why='Reason: '+lab+' CRT PRO PLUS (Continuation). The '+lab+' candle closed '+(sell?'below the range low':'above the range high')+' and did not come back inside. Price retraced to the middle of that candle and was rejected. Stop beyond the continuation swing, target '+(sell?'the range low':'the range high')+' projected '+ct+'x the range.';
+    s.meta={ref,lv:{open:mid,s:H[cur].i0,e:i},tp,rr,cs:c2.i0,bars:Math.round(hs/bs),kz:null,soup:'',run:0,m3:false,ts:[t0(j2-st.g),t0(j2),t0(j2)+hs],m1:null,model:'Continuation',pro:1};
+    st.done=true;fired.add(j2);live.push(s);S.push(s);continue;
+   }
+   if(!(c2.c>=ref.l&&c2.c<=ref.h))continue;                                     // valid CRT: manipulation candle closes inside the CRT candle
+   // ---- Models 1-5: sweep of the range, then reversal. Double purge = both sides swept, the LAST purge is the trade.
+   const dbl=raidD&&raidU?(st.rsD>st.rsU?'D':'U'):null;
+   if(!dbl&&raidD==raidU)continue;
+   if(dbl&&p.mDouble===false)continue;
    if(!tsOk(j2))continue;
-   if(m3&&!(H[cur].k-c2.k===1&&c2.cnt>=need&&c2.c>=ref.l&&c2.c<=ref.h))continue;   // 3-candle: the sweep candle is finished and closed back inside the range
+   if(m3&&!(H[cur].k-c2.k===1&&c2.cnt>=need&&c2.c>=ref.l&&c2.c<=ref.h))continue;   // Classic/3-candle: sweep candle closed back inside
+   const M1=p.entry!='cisd'&&!m3&&!dbl;
    let side=null,en=c.close,lv,m1=null;
    if(M1){const r1=m1step(st,i,d,ref,c2,raidU),bb=r1&&r1.side=='BUY';
     if(r1&&(bb?p.useBuy!==false:p.useSell!==false)&&(bb?c.close<ref.h:c.close>ref.l)){m1=r1;side=r1.side;lv={open:r1.ml,s:r1.mi,e:i}}}
    else{
-    const tbq=u=>{for(let q=i-1;q>=c2.i0;q--)if(u?d[q].close>ref.h:d[q].close<ref.l)return q;return -1};
-    if(raidD&&p.useBuy!==false&&c.close>ref.l){const q=p.fastEntry!==false?tbq(0):-1,cis=st.bear&&st.bear.e<i&&st.bear.e>=st.rsD&&c.close>st.bear.open;
+    const tbq=u=>{for(let q=i-1;q>=c2.i0;q--)if(u?d[q].close>ref.h:d[q].close<ref.l)return q;return -1};   // last candle that closed beyond the range (TBS)
+    if(raidD&&(!raidU||dbl=='D')&&p.useBuy!==false&&c.close>ref.l){const q=p.fastEntry!==false?tbq(0):-1,cis=st.bear&&st.bear.e<i&&st.bear.e>=st.rsD&&c.close>st.bear.open;
      if(cis||(q>=0&&c.close>d[q].high)){side='BUY';lv=cis?st.bear:{open:d[q].high,s:q,e:i}}}
-    if(raidU&&p.useSell!==false&&c.close<ref.h){const q=p.fastEntry!==false?tbq(1):-1,cis=st.bull&&st.bull.e<i&&st.bull.e>=st.rsU&&c.close<st.bull.open;
-     if(cis||(q>=0&&c.close<d[q].low)){side='SELL';lv=cis?st.bull:{open:d[q].low,s:q,e:i}}}}
+    if(raidU&&(!raidD||dbl=='U')&&p.useSell!==false&&c.close<ref.h){const q=p.fastEntry!==false?tbq(1):-1,cis=st.bull&&st.bull.e<i&&st.bull.e>=st.rsU&&c.close<st.bull.open;
+     if(cis||(q>=0&&c.close<d[q].low)){side='SELL';lv=cis?st.bull:{open:d[q].low,s:q,e:i}}}
+   }
    if(!side)continue;
-   const b=side=='BUY',ex=b?st.lo:st.hi,kz=klPick2(H,j2,ref,b,ex,p.freshKL!==false,en,m3?c2.c:en,p.kTol);if(p.needKey!==false&&!kz)continue;
+   const b=side=='BUY',ex=b?st.lo:st.hi,kz=klPickS(H,j2,ref,b,ex,p.freshKL!==false,en,m3?c2.c:en,p.kTol);
+   if(p.needKey!==false&&!kz)continue;
    let sl=p.slMode=='pct'?en*(b?1-p.slPct/100:1+p.slPct/100):(b?st.lo*(1-p.slBuf/100):st.hi*(1+p.slBuf/100));
-   if(p.slMode=='zone'&&kz)sl=b?Math.min(kz.bot,st.lo)*(1-p.slBuf/100):Math.max(kz.top,st.hi)*(1+p.slBuf/100);     // stop beyond the key level and the sweep
+   if(p.slMode=='zone'&&kz)sl=b?Math.min(kz.bot,st.lo)*(1-p.slBuf/100):Math.max(kz.top,st.hi)*(1+p.slBuf/100);
    const tp=b?ref.h:ref.l,rr=(b?tp-en:en-tp)/Math.abs(en-sl);if(!(rr>0)||rr<p.minRR)continue;
-   const run=(b?ref.l-ex:ex-ref.h)/(ref.h-ref.l);if(p.maxRun>0&&run*100>p.maxRun)continue;
+   const run=(b?ref.l-ex:ex-ref.h)/rng;if(p.maxRun>0&&run*100>p.maxRun)continue;
    let soup='TWS';for(let q=c2.i0;q<=i;q++)if(b?d[q].close<ref.l:d[q].close>ref.h){soup='TBS';break}
    if(M1)soup='TBS';else if(p.needTBS!==false&&soup!='TBS')continue;
-   const mdl=st.g==1?(m3?'3-candle':'2-candle'):(st.model=='inside'?'inside bar':'multiple candle');
+   const mdl=dbl?'Double purge':st.g==1?(m3?'Classic':'Two candle'):(st.model=='inside'?'Inside bar':'Multiple candle');
    const rm=(b?(ref.h+ref.l)/2-en:en-(ref.h+ref.l)/2)/Math.abs(en-sl),s=mk(d,i,side,en,sl,p.tp1M=='mid'&&rm>0?Math.min(rm,rr):p.tp1R>0?Math.min(p.tp1R,rr):rr,rr);
-   s.st='OPEN';s.txt=(b?'BUY':'SELL')+' | '+lab+' CRT PRO · '+mdl+' · '+(M1?'Model #1':'CISD');
-   s.why='Reason: '+lab+' CRT PRO ('+mdl+'). The '+lab+' candle '+(b?'low':'high')+' was swept into a fresh key level, '+(M1?'a body closed beyond the old '+(b?'low':'high')+' (TBS), then a body closed beyond Model #1.':'then CISD confirmed on '+bs/60+'m.')+' Stop beyond the key level, TP1 at 50%, TP2 '+(b?'CRH':'CRL')+'.';
+   s.st='OPEN';s.txt=(b?'BUY':'SELL')+' | '+lab+' CRT PRO PLUS · '+mdl+' · '+(M1?'Model #1':'CISD');
+   s.why='Reason: '+lab+' CRT PRO PLUS ('+mdl+'). The '+lab+' candle '+(b?'low':'high')+(dbl?' was purged after the other side had already been swept':' was swept')+(kz?' into a fresh key level':'')+', '+(M1?'a body closed beyond the old '+(b?'low':'high')+' (TBS), then a body closed beyond Model #1.':'then CISD confirmed on '+bs/60+'m.')+' Stop beyond the '+(kz?'key level and the ':'')+'sweep, TP1 at 50%, TP2 '+(b?'CRH':'CRL')+'.';
    s.meta={ref,lv,tp,rr,cs:c2.i0,bars:Math.round(hs/bs),kz,soup,run,m3,ts:[t0(j2-st.g),t0(j2),t0(j2)+hs],m1,model:mdl,pro:1};
    st.done=true;fired.add(j2);live.push(s);S.push(s)}}
  return{lines:[],sigs:S,marks:[]}}
-const CRTPRO={id:'crtpro',name:'CRT PRO: 4 models + key level',calc:crtProCalc,params:[
+const CRTPROPLUS={id:'crtproplus',name:'CRT PRO PLUS: 6 setups + key levels',calc:crtSetCalc,params:[
  ['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],
- ['m2','Model 1, 2-candle CRT: the entry comes inside the sweep candle',true],
- ['m3','Model 2, 3-candle CRT: the entry comes in the candle after the sweep candle',true],
- ['mMulti','Model 3, multiple-candle CRT: several candles close inside the range, then the sweep',true],
- ['mInside','Model 4, inside-bar CRT: inside bars after the range candle, then the sweep',true],
+ ['m2','Model: Two candle (entry comes inside the sweep candle)',true],
+ ['m3','Model: Classic (entry comes in the candle after the sweep candle)',true],
+ ['mInside','Model: Inside bar (inside bars after the range candle, then the sweep)',true],
+ ['mMulti','Model: Multiple candle (several candles close inside the range, then the sweep)',true],
+ ['mDouble','Model: Double purge (both sides swept, trade the last purge)',true],
+ ['mCont','Model: Continuation (candle closes beyond the range, trade the retrace to its middle)',true],
+ ['contTP','Continuation target: range projected this many times beyond the range edge',1],
  ['maxGap','Most candles allowed between the range candle and the sweep candle',3],
- ['candles','Entry candle for models 3 and 4: 2 = inside the sweep candle, 3 = the candle after it, both','both',['both','2','3']],
- ['entry','Entry inside the sweep candle: model1 = Old high, TBS, thick Model #1 body (CRT WITH AB), cisd = CISD','model1',['model1','cisd']],
+ ['candles','Entry candle for Classic / inside / multiple: 2 = inside the sweep candle, 3 = the candle after it, both','both',['both','2','3']],
+ ['entry','Entry inside the sweep candle: model1 = Old high, TBS, thick Model #1 body, cisd = CISD','model1',['model1','cisd']],
  ['fastEntry','CISD entry: also enter when a body closes back beyond the TBS candle extreme',true],
- ['needKey','Take a trade only when the sweep touched a key level',true],
+ ['needKey','Take a trade only when the sweep touched a key level (Continuation does not need one)',true],
  ['freshKL','The key level must be untouched (first tap) before the range candle',true],
  ['kTol','Key level touch tolerance in % of the range (0 = the wick must reach inside)',0],
  ['needTBS','CISD entry: a body must close beyond the CRT level (TBS), a wick alone (TWS) is not enough',true],
@@ -326,7 +354,7 @@ const CRTPRO={id:'crtpro',name:'CRT PRO: 4 models + key level',calc:crtProCalc,p
  ['style','Chart colours: plain or color','plain',['plain','color']],
  ['ext','Line extension (bars)',7],
  ['useSell','Enable SELL',true],['useBuy','Enable BUY',true]]};
-const IND={crt:CRT,amd:AMD,smc:SMC,crtpro:CRTPRO};
+const IND={crt:CRT,amd:AMD,smc:SMC,crtproplus:CRTPROPLUS};
 const dpOf=I=>{const o={};I.params.forEach(q=>o[q[0]]=q[2]);return o};
 const DP={};CRT.params.forEach(a=>{DP[a[0]]=a[2]});
 const TDI={'1m':'1min','5m':'5min','15m':'15min','30m':'30min','1h':'1h','4h':'4h','1d':'1day'},TFL={'1m':'M1','5m':'M5','15m':'M15','30m':'M30','1h':'H1','4h':'H4','1d':'D1'};
@@ -360,7 +388,7 @@ async function candles(w){let d;
   d=j.values.slice().reverse().map(x=>({time:Math.floor(tdT(x.datetime)),open:+x.open,high:+x.high,low:+x.low,close:+x.close}))}
  d.pop();return d}   // the last candle is still forming
 // what to send for one pair: a new signal (signal message, then the Tamil reason) and TP1 / TP2 / SL / break-even updates
-function analyse(w,si,d,cfg){const I=IND[w.indicator||'crt']||CRT,pr={...dpOf(I),...(w.params||{})};P={crt:I===CRT||I===CRTPRO?pr:{...DP}};TFN=[TFL[w.tf]||w.tf];TFI=0;BE=cfg.breakEvenAfterTP1!==false;SYMS[si]=SYMS[si]||[w.symbol,0,0,w.source=='binance'?'Crypto':'Forex'];
+function analyse(w,si,d,cfg){const I=IND[w.indicator||'crt']||CRT,pr={...dpOf(I),...(w.params||{})};P={crt:I===CRT||I===CRTPROPLUS?pr:{...DP}};TFN=[TFL[w.tf]||w.tf];TFI=0;BE=cfg.breakEvenAfterTP1!==false;SYMS[si]=SYMS[si]||[w.symbol,0,0,w.source=='binance'?'Crypto':'Forex'];
  const sg=I.calc(d,pr,H).sigs||[],key=s=>I.id+':'+w.symbol+':'+w.tf+':'+d[s.i].time,age=w.source=='binance'?(cfg.maxAgeCandles||3):6,L=sg[sg.length-1],out=[];
  sg.forEach(s=>{if(s.st)return;s.st='OPEN';for(let j=s.i+1;j<d.length;j++)if(step(s,d[j],j))break});
  const fresh=L&&d.length-1-L.i<age&&(L.st=='OPEN'||L.st=='TP1 hit')&&!ST.sent[key(L)]?key(L):null;
@@ -386,5 +414,5 @@ async function pass(){const cfg=config(),PS=wanted(cfg),W=(cfg.watches||[]).filt
  if(errs.length&&Date.now()-(ST.err||0)>36e5){ST.err=Date.now();save();await post(CHAT,'⚠️ Signal bot problem:\n'+errs.slice(0,6).join('\n'))}
  if(NOSTART.size&&CHAT&&Date.now()-(ST.nostart||0)>864e5){ST.nostart=Date.now();save();await post(CHAT,'ℹ️ These paid members have not pressed START in this bot yet (or blocked it): '+[...NOSTART].join(', '))}NOSTART.clear();
  console.log(new Date().toISOString(),'pass done,',W.length,'pairs,',errs.length,'errors')}
-module.exports={pass,analyse,ST,CRT,DP,AMD,SMC,CRTPRO,IND,dpOf,step,wkStart,weekMsg};
+module.exports={pass,analyse,ST,CRT,DP,AMD,SMC,CRTPROPLUS,IND,dpOf,step,wkStart,weekMsg};
 if(require.main===module){(async()=>{if(LOOP){for(;;){try{await pass()}catch(e){console.log(e)}await sleep(6e4)}}else await pass()})()}
