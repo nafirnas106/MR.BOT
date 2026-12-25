@@ -294,7 +294,7 @@ let D=[],CSVD=[],chart,cs,ls=[],pl=[],P={},ALL=[CRT],CUST=[],cur={id:null},saved
 const f=v=>v.toFixed(v>=100?2:v>=1?4:v>=.01?6:8),cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const tm=t=>new Date(t*1000).toLocaleString([],{dateStyle:'short',timeStyle:'short'});
 const cls=s=>s=='TP2'||s=='TP1 hit'||s=='TP1 then BE'?'up':s=='SL'?'dn':'mid';
-const save=()=>{const n=$('srcnote');try{localStorage.setItem('ih3',JSON.stringify({id:cur.id,P}));if(localStorage.getItem('ih3')==null)throw 0;if(n&&/could not be saved/.test(n.textContent))n.textContent=''}catch(e){if(n)n.textContent='Settings could not be saved on this device (storage blocked). Open the app from the GitHub Pages link in Chrome and allow site data.'}};
+const save=()=>{const n=$('srcnote');try{const txt=JSON.stringify({id:cur.id,P});localStorage.setItem('ih3',txt);localStorage.setItem('ih3b',txt);if(localStorage.getItem('ih3')==null)throw 0;if(n&&/could not be saved/.test(n.textContent))n.textContent=''}catch(e){if(n)n.textContent='Settings could not be saved on this device (storage blocked). Open the app from the GitHub Pages link in Chrome and allow site data.'}};
 function nx(c,t){const v=SYMS[SYM][2]*Math.sqrt(TFS[TFI]/900),dp=c>=100?2:c>=1?4:c>=.01?6:8,r=q=>+q.toFixed(dp),cl=c*(1+(Math.random()-.5)*2*v+Math.sin(t/20000)*v*.15);return{time:t,open:r(c),close:r(cl),high:r(Math.max(c,cl)*(1+Math.random()*v*.4)),low:r(Math.min(c,cl)*(1-Math.random()*v*.4))}}
 function demo(){const st=TFS[TFI];let t=Math.floor(Date.now()/1000/st)*st-400*st,c=SYMS[SYM][1];D=[];for(let i=0;i<400;i++){const x=nx(c,t+i*st);D.push(x);c=x.close}}
 function parse(t){const o=[];t.split(/\r?\n/).forEach(l=>{const a=l.split(/[,;\t]/).map(s=>s.trim());if(a.length<5)return;let T=+a[0];if(!T||isNaN(T))T=Date.parse(a[0])/1000;else if(T>1e12)T/=1000;const[open,high,low,close]=a.slice(1,5).map(Number);if(T&&[open,high,low,close].every(isFinite))o.push({time:Math.floor(T),open,high,low,close})});o.sort((a,b)=>a.time-b.time);return o.filter((x,i)=>!i||x.time>o[i-1].time)}
@@ -679,7 +679,7 @@ function setSrc(v){stop();stopLive();$('csvbox').hidden=v!='csv';$('srcnote').te
 function stop(){clearInterval(timer);timer=null;$('live').textContent='Simulate candles (demo data only)';$('live').classList.remove('on')}
 function init(){
  addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
- let s={};try{s=JSON.parse(localStorage.getItem('ih3'))||{}}catch(e){}
+ let s={};try{s=JSON.parse(localStorage.getItem('ih3'))||JSON.parse(localStorage.getItem('ih3b'))||{}}catch(e){try{s=JSON.parse(localStorage.getItem('ih3b'))||{}}catch(e2){}}
  P=s.P||{};savedId=s.id;
  try{const u=JSON.parse(localStorage.getItem('ih_ui2')||'{}');if(u.sym>=0&&u.sym<SYMS.length)SYM=u.sym;if(u.tf>=0&&u.tf<TFS.length)TFI=u.tf;UIS=u.src||'demo'}catch(e){}
  refresh();
@@ -752,7 +752,7 @@ function wlTogglePend(i,on){if(wlPend===undefined)wlPend=pairSet();if(!wlPend)wl
 function wlDraw(){if(wlPend===undefined)wlPend=pairSet();$('wlt').innerHTML='<tr><th>Use</th><th>Pair</th><th>Last signal</th><th>Entry</th><th>Status</th><th>Checked</th></tr>'+wlList().map(i=>{const w=WLS[i]||{},L=w.L;
  return `<tr data-i="${i}" style="cursor:pointer"><td><input type="checkbox" data-tk="${i}" ${wlOnP(wlPend,i)?'checked':''}></td><td>${SYMS[i][0]}</td><td class="${L?L.side:''}">${w.err?'<span class="dn">'+esc(w.err)+'</span>':L?L.side+' · '+tm(w.d[L.i].time):'-'}</td><td>${L?f(L.entry):'-'}</td><td class="${L?cls(L.st):''}">${L?L.st:'-'}</td><td>${w.ck?tm(w.ck):'-'}</td></tr>`}).join('')}
 function wlTick(){if(wlBusy)return;const now=Date.now(),due=i=>{const w=WLS[i]||{};return w.tf!=TFI||now-(w.at||0)>(SYMS[i][3]=='Crypto'?60000:1200000)},
- i=wlList().find(i=>SYMS[i][3]=='Crypto'&&due(i))??wlList().find(i=>SYMS[i][3]!='Crypto'&&due(i)&&now-wlLastF>9000);
+ i=wlList().find(i=>SYMS[i][3]=='Crypto'&&due(i))??wlList().find(i=>SYMS[i][3]!='Crypto'&&due(i)&&now-wlLastF>15000);
  if(i==null)return;wlBusy=1;if(SYMS[i][3]!='Crypto')wlLastF=now;wlScan(i).finally(()=>{wlBusy=0})}
 $('wlt').onclick=e=>{if(e.target.matches&&e.target.matches('input[data-tk]')){wlTogglePend(+e.target.dataset.tk,e.target.checked);return}const r=e.target.closest('tr[data-i]');if(!r)return;$('sym').value=r.dataset.i;$('sym').onchange({target:$('sym')})};
 $('wlb').textContent='Scanning: '+(wlOn?'on':'off');$('wlb').classList.toggle('on',!!wlOn);
