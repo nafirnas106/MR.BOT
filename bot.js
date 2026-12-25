@@ -242,20 +242,20 @@ function tapped(H,j,z){const o=H.findIndex(x=>x.i0==z.i);if(o<0)return false;for
 const KLC={FVG:'rgba(244,114,182,.24)',OB:'rgba(59,108,240,.24)',OHP:'rgba(245,158,11,.30)',OLP:'rgba(245,158,11,.30)',RB:'rgba(168,85,247,.24)',BB:'rgba(20,184,166,.22)'};
 function crtKlCalc(d,p,H){const R=crtCalc(d,p,H);R.sigs=(R.sigs||[]).filter(s=>!(s.meta&&s.meta.kz&&s.meta.kz.t=='BB'));return R}
 const CRTKL={id:'crtkl',name:'CRT Key Level (independent)',calc:crtKlCalc,params:CRT.params.map(x=>x[0]=='htfMin'?['htfMin',x[1],60]:x)};
-// Setup 2 (video "CRT with AB"): the CRT engine plus the video's rules.
-// Key levels: OB, FVG, Old high, Old low only. No key level = no trade.
-// Candle 2 (the sweep candle) must open at 20:00, 21:00, 03:00, 06:00, 09:00 or 10:00 New York.
-// Candle 2 takes ONE side only and closes back inside candle 1. Too late after TBS = cancelled.
-// Entry timeframe: 1H CRT -> 1M or 3M, 4H CRT -> 5M, Daily CRT -> 1H, Weekly CRT -> 4H.
-const CRTV_HOURS=[20,21,3,6,9,10],CRTV_TF={60:[1,3],240:[5],1440:[60],10080:[240]},CRTV_KEY=['OB','FVG','OHP','OLP'];
+const CRTV_MAP={1:60,3:60,5:240,60:1440,240:10080};
+const CRTV_KEY=['OB','FVG','OHP','OLP'];
 function crtVidCalc(d,p,H){
- const bs=d.length>1?(d[1].time-d[0].time)/60:0;
- if(!(CRTV_TF[p.htfMin]||[]).includes(bs))return{lines:[],sigs:[],marks:[],note:'Wrong entry timeframe: 1H CRT -> 1M/3M, 4H -> 5M, D -> 1H, W -> 4H'};
- const hs=p.htfMin*60,HH=[];for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close}
- const R=crtCalc(d,Object.assign({},p,{needKey:true,needTBS:true}),H);
+ const bs=d.length>1?Math.round((d[1].time-d[0].time)/60):0,htf=CRTV_MAP[bs];
+ if(!htf)return{lines:[],sigs:[],marks:[],note:'Use 1M, 3M, 5M, 1H or 4H on the chart'};
+ const HRS=[[20,p.h20],[21,p.h21],[3,p.h3],[6,p.h6],[9,p.h9],[10,p.h10]].filter(x=>x[1]!==false).map(x=>x[0]);
+ const hs=htf*60,HH=[];
+ for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];
+  if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}
+  h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close}
+ const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true}),H);
  const keep=(R.sigs||[]).filter(s=>{const m=s.meta||{};
   if(!m.kz||!CRTV_KEY.includes(m.kz.t))return false;
-  if(!CRTV_HOURS.includes(nyHour(m.ts[1],p)))return false;
+  if(!HRS.includes(nyHour(m.ts[1],p)))return false;
   const c1=m.ref,c2=HH.find(x=>x.t0==m.ts[1]);if(!c1||!c2)return false;
   const up=c2.h>c1.h,dn=c2.l<c1.l;
   if(up===dn)return false;
@@ -266,7 +266,7 @@ function crtVidCalc(d,p,H){
   return true});
  keep.forEach(s=>{s.why='Setup 2 (video): key level OK · candle 2 one side, closes back inside OK · right New York hour OK · entry timeframe OK · real TBS and Model #1 OK'});
  return{lines:[],sigs:keep,marks:[]}}
-const CRTV={id:'crtv',name:'Setup 2: CRT (video)',calc:crtVidCalc,params:CRT.params.map(x=>x[0]=='htfMin'?['htfMin',x[1],60]:x)};
+const CRTV={id:'crtv',name:'Setup 2: CRT (video)',calc:crtVidCalc,params:[['h20','Candle 2 opens at 20:00 New York',true],['h21','Candle 2 opens at 21:00 New York',true],['h3','Candle 2 opens at 03:00 New York',true],['h6','Candle 2 opens at 06:00 New York',true],['h9','Candle 2 opens at 09:00 New York',true],['h10','Candle 2 opens at 10:00 New York',true]].concat(CRT.params)};
 const IND={crt:CRT,crtv:CRTV,amd:AMD,smc:SMC,crtkl:CRTKL};
 const dpOf=I=>{const o={};I.params.forEach(q=>o[q[0]]=q[2]);return o};
 const DP={};CRT.params.forEach(a=>{DP[a[0]]=a[2]});

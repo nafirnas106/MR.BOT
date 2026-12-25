@@ -336,20 +336,20 @@ function drawParams(){const b=$('params');b.innerHTML='';cur.params.forEach(([k,
 const KLC={FVG:'rgba(244,114,182,.24)',OB:'rgba(59,108,240,.24)',OHP:'rgba(245,158,11,.30)',OLP:'rgba(245,158,11,.30)',RB:'rgba(168,85,247,.24)',BB:'rgba(20,184,166,.22)'};
 function crtKlCalc(d,p,H){const R=crtCalc(d,p,H);R.sigs=(R.sigs||[]).filter(s=>!(s.meta&&s.meta.kz&&s.meta.kz.t=='BB'));return R}
 const CRTKL={id:'crtkl',name:'CRT Key Level (independent)',calc:crtKlCalc,params:CRT.params.map(x=>x[0]=='htfMin'?['htfMin',x[1],60]:x)};
-// Setup 2 (video "CRT with AB"): the CRT engine plus the video's rules.
-// Key levels: OB, FVG, Old high, Old low only. No key level = no trade.
-// Candle 2 (the sweep candle) must open at 20:00, 21:00, 03:00, 06:00, 09:00 or 10:00 New York.
-// Candle 2 takes ONE side only and closes back inside candle 1. Too late after TBS = cancelled.
-// Entry timeframe: 1H CRT -> 1M or 3M, 4H CRT -> 5M, Daily CRT -> 1H, Weekly CRT -> 4H.
-const CRTV_HOURS=[20,21,3,6,9,10],CRTV_TF={60:[1,3],240:[5],1440:[60],10080:[240]},CRTV_KEY=['OB','FVG','OHP','OLP'];
+const CRTV_MAP={1:60,3:60,5:240,60:1440,240:10080};
+const CRTV_KEY=['OB','FVG','OHP','OLP'];
 function crtVidCalc(d,p,H){
- const bs=d.length>1?(d[1].time-d[0].time)/60:0;
- if(!(CRTV_TF[p.htfMin]||[]).includes(bs))return{lines:[],sigs:[],marks:[],note:'Wrong entry timeframe: 1H CRT -> 1M/3M, 4H -> 5M, D -> 1H, W -> 4H'};
- const hs=p.htfMin*60,HH=[];for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close}
- const R=crtCalc(d,Object.assign({},p,{needKey:true,needTBS:true}),H);
+ const bs=d.length>1?Math.round((d[1].time-d[0].time)/60):0,htf=CRTV_MAP[bs];
+ if(!htf)return{lines:[],sigs:[],marks:[],note:'Use 1M, 3M, 5M, 1H or 4H on the chart'};
+ const HRS=[[20,p.h20],[21,p.h21],[3,p.h3],[6,p.h6],[9,p.h9],[10,p.h10]].filter(x=>x[1]!==false).map(x=>x[0]);
+ const hs=htf*60,HH=[];
+ for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];
+  if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}
+  h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close}
+ const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true}),H);
  const keep=(R.sigs||[]).filter(s=>{const m=s.meta||{};
   if(!m.kz||!CRTV_KEY.includes(m.kz.t))return false;
-  if(!CRTV_HOURS.includes(nyHour(m.ts[1],p)))return false;
+  if(!HRS.includes(nyHour(m.ts[1],p)))return false;
   const c1=m.ref,c2=HH.find(x=>x.t0==m.ts[1]);if(!c1||!c2)return false;
   const up=c2.h>c1.h,dn=c2.l<c1.l;
   if(up===dn)return false;
@@ -360,7 +360,7 @@ function crtVidCalc(d,p,H){
   return true});
  keep.forEach(s=>{s.why='Setup 2 (video): key level OK · candle 2 one side, closes back inside OK · right New York hour OK · entry timeframe OK · real TBS and Model #1 OK'});
  return{lines:[],sigs:keep,marks:[]}}
-const CRTV={id:'crtv',name:'Setup 2: CRT (video)',calc:crtVidCalc,params:CRT.params.map(x=>x[0]=='htfMin'?['htfMin',x[1],60]:x)};
+const CRTV={id:'crtv',name:'Setup 2: CRT (video)',calc:crtVidCalc,params:[['h20','Candle 2 opens at 20:00 New York',true],['h21','Candle 2 opens at 21:00 New York',true],['h3','Candle 2 opens at 03:00 New York',true],['h6','Candle 2 opens at 06:00 New York',true],['h9','Candle 2 opens at 09:00 New York',true],['h10','Candle 2 opens at 10:00 New York',true]].concat(CRT.params)};
 function refresh(){ALL=[CRT,CRTV,AMD,SMC,CRTKL];cur=ALL.find(x=>x.id==savedId)||CRT;ALL.forEach(ensureP);const sel=$('ind');if(sel){if(!sel.options.length)ALL.forEach(x=>sel.add(new Option(x.name,x.id)));sel.value=cur.id}if(chart){drawParams();render(true)}}
 async function boot(){}
 let ACC=[],accDb=null,accT=null,accSig='';
@@ -806,4 +806,11 @@ $('ghc').onclick=async()=>{const repo=$('ghr').value.trim(),tok=$('ght').value.t
  try{const a=await fetch('https://api.github.com/repos/'+repo+'/contents/config.json',{headers:h}),r=await fetch('https://api.github.com/repos/'+repo+'/actions/runs?per_page=1',{headers:h}),run=r.ok?(await r.json()).workflow_runs[0]:null;
   m.textContent='Repository: '+(a.ok?'config.json found':a.status==404?'reachable, config.json missing (press Send settings)':'error '+a.status)+'. Bot run: '+(run?run.name+' · '+(run.conclusion||run.status)+' · '+tm(Date.parse(run.updated_at)/1000):'no runs found')}
  catch(e){m.textContent='Could not check: '+e.message}};
-</script><div style="position:fixed;bottom:3px;right:8px;font:10px system-ui,sans-serif;opacity:.55;pointer-events:none;z-index:9">v20-CRT · latest build</div></body></html>
+</script><div style="position:fixed;bottom:3px;right:8px;font:10px system-ui,sans-serif;opacity:.55;pointer-events:none;z-index:9">v20-CRT · latest build</div><h2>Market status: open or closed now</h2>
+<div class="sc"><table id="mkt"></table></div>
+<script>
+function mktOpen(i){const sym=SYMS[i];if(sym[3]=='Crypto')return true;const t=new Date(),w=t.getUTCDay(),h=t.getUTCHours()+t.getUTCMinutes()/60;if(w==6)return false;if(w==0)return h>=22;if(w==5)return h<22;return true}
+function mktDraw(){const el=document.getElementById('mkt');if(!el||typeof SYMS=='undefined')return;el.innerHTML='<tr><th>Market</th><th>Status now</th></tr>'+SYMS.map((s,i)=>{const o=mktOpen(i);return '<tr><td>'+s[0]+'</td><td class="'+(o?'up':'dn')+'">'+(o?'OPEN':'CLOSED')+'</td></tr>'}).join('')}
+mktDraw();setInterval(mktDraw,30000);
+</script>
+</body></html>
