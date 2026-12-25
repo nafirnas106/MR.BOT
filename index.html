@@ -49,7 +49,7 @@ th{color:var(--mut);font-weight:600}
 <select id="ind" aria-label="Indicator"></select><select id="sym" aria-label="Symbol"></select><select id="tf" aria-label="Timeframe"><option value="0">M1</option><option value="1">M5</option><option value="2">M15</option><option value="3">M30</option><option value="4">H1</option><option value="5">H4</option><option value="6">D1</option></select><select id="src" aria-label="Data source"><option value="demo">Simulated data</option><option value="live">Live market</option><option value="csv">My data (CSV)</option></select>
 <button id="live">Simulate candles (demo data only)</button><button id="snd" class="on">Sound on</button><button id="be" class="on">Break-even after TP1: on</button><button id="cpb">Copy bot settings</button>
 </div>
-<div class="bar" id="params"></div>
+
 <textarea id="cpt" hidden readonly style="height:190px" aria-label="Settings for the signal bot"></textarea>
 <details id="ghp" class="note"><summary>Send my settings to the signal bot (GitHub)</summary>
 <div class="bar"><label>GitHub repository<input type="text" id="ghr" placeholder="yourname/indicators-bot" style="width:230px"></label><label>Access token<input type="password" id="ght" placeholder="paste token" style="width:230px"></label><button id="ghs">Send settings</button><button id="ghc">Check connection</button></div>
@@ -61,6 +61,7 @@ th{color:var(--mut);font-weight:600}
 <div class="bar"><label>Twelve Data API key (forex and gold only)<input type="text" id="tdk" placeholder="paste your key here" style="width:260px"></label><button id="tds">Save key</button></div>
 <div id="hdr"><div id="h1"></div><div id="h2" class="z"></div><div id="h3"></div><button id="wab" style="margin-top:8px">Share on WhatsApp</button></div>
 <div id="cw"><div id="chart"></div><div id="hpw"><canvas id="hp"></canvas></div></div>
+<div class="bar" id="params"></div>
 <div id="ft"></div>
 <div id="csvbox" hidden>
 <textarea id="csv" placeholder="time,open,high,low,close&#10;2026-10-21 09:15,100,101,99.5,100.8"></textarea>
@@ -331,7 +332,7 @@ function ensureP(x){P[x.id]=P[x.id]||{};x.params.forEach(([k,,d])=>{if(P[x.id][k
 function drawParams(){const b=$('params');b.innerHTML='';cur.params.forEach(([k,n,d,o])=>{const l=document.createElement('label'),bo=typeof d=='boolean';let i;
  if(o){i=document.createElement('select');o.forEach(v=>i.add(new Option(v,v)));i.value=P[cur.id][k]}
  else{i=document.createElement('input');if(bo){i.type='checkbox';i.checked=P[cur.id][k]}else{i.type='number';i.step='any';i.value=P[cur.id][k]}}
- const up=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(!isNaN(v)&&(o||bo||v>=0)){P[cur.id][k]=v;save()}};i.oninput=up;i.onchange=()=>{up();render(true)};l.append(n,i);b.append(l)})}
+ const up=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(o||bo||(!isNaN(v)&&v>=0)){P[cur.id][k]=v;save()}};i.oninput=up;i.onchange=()=>{up();render(true)};l.append(n,i);b.append(l)})}
 // CRT Key Level (independent): same CRT engine, 1H CRT candle by default, key levels FVG / OB / Old high-low / RB (breaker off), chart colours per key level type.
 const KLC={FVG:'rgba(244,114,182,.24)',OB:'rgba(59,108,240,.24)',OHP:'rgba(245,158,11,.30)',OLP:'rgba(245,158,11,.30)',RB:'rgba(168,85,247,.24)',BB:'rgba(20,184,166,.22)'};
 function crtKlCalc(d,p,H){const R=crtCalc(d,p,H);R.sigs=(R.sigs||[]).filter(s=>!(s.meta&&s.meta.kz&&s.meta.kz.t=='BB'));return R}
@@ -346,7 +347,7 @@ function crtVidCalc(d,p,H){
  for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];
   if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}
   h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close}
- const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true}),H);
+ const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true,timeSet:'off'}),H);
  const keep=(R.sigs||[]).filter(s=>{const m=s.meta||{};
   if(!m.kz||!CRTV_KEY.includes(m.kz.t))return false;
   if(!HRS.includes(nyHour(m.ts[1],p)))return false;
@@ -806,11 +807,16 @@ $('ghc').onclick=async()=>{const repo=$('ghr').value.trim(),tok=$('ght').value.t
  try{const a=await fetch('https://api.github.com/repos/'+repo+'/contents/config.json',{headers:h}),r=await fetch('https://api.github.com/repos/'+repo+'/actions/runs?per_page=1',{headers:h}),run=r.ok?(await r.json()).workflow_runs[0]:null;
   m.textContent='Repository: '+(a.ok?'config.json found':a.status==404?'reachable, config.json missing (press Send settings)':'error '+a.status)+'. Bot run: '+(run?run.name+' · '+(run.conclusion||run.status)+' · '+tm(Date.parse(run.updated_at)/1000):'no runs found')}
  catch(e){m.textContent='Could not check: '+e.message}};
-</script><div style="position:fixed;bottom:3px;right:8px;font:10px system-ui,sans-serif;opacity:.55;pointer-events:none;z-index:9">v20-CRT · latest build</div><h2>Market status: open or closed now</h2>
-<div class="sc"><table id="mkt"></table></div>
+</script><div style="position:fixed;bottom:3px;right:8px;font:10px system-ui,sans-serif;opacity:.55;pointer-events:none;z-index:9">v20-CRT · latest build</div>
+<h2>Now: open and hit trades (all markets)</h2>
+<div class="sc"><table id="nowt"></table></div>
 <script>
-function mktOpen(i){const sym=SYMS[i];if(sym[3]=='Crypto')return true;const t=new Date(),w=t.getUTCDay(),h=t.getUTCHours()+t.getUTCMinutes()/60;if(w==6)return false;if(w==0)return h>=22;if(w==5)return h<22;return true}
-function mktDraw(){const el=document.getElementById('mkt');if(!el||typeof SYMS=='undefined')return;el.innerHTML='<tr><th>Market</th><th>Status now</th></tr>'+SYMS.map((s,i)=>{const o=mktOpen(i);return '<tr><td>'+s[0]+'</td><td class="'+(o?'up':'dn')+'">'+(o?'OPEN':'CLOSED')+'</td></tr>'}).join('')}
-mktDraw();setInterval(mktDraw,30000);
+function nowDraw(){const el=document.getElementById('nowt');if(!el||typeof WL=='undefined'||typeof WLS=='undefined')return;
+ const rows=WL.map(i=>({i,L:(WLS[i]||{}).L})).filter(x=>x.L&&x.L.st);
+ const isOpen=x=>x.L.st=='OPEN'||x.L.st=='TP1';
+ const row=(x,cls)=>'<tr><td>'+SYMS[x.i][0]+'</td><td>'+x.L.side+'</td><td>'+f(x.L.entry)+'</td><td class="'+cls+'">'+x.L.st+'</td></tr>';
+ const body=rows.filter(isOpen).map(x=>row(x,'up')).join('')+rows.filter(x=>!isOpen(x)).map(x=>row(x,'dn')).join('');
+ el.innerHTML='<tr><th>Market</th><th>Side</th><th>Entry</th><th>Status now</th></tr>'+(body||'<tr><td colspan="4">No trades in the watchlist yet</td></tr>')}
+nowDraw();setInterval(nowDraw,30000);
 </script>
 </body></html>

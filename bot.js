@@ -252,7 +252,7 @@ function crtVidCalc(d,p,H){
  for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];
   if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}
   h.h=Math.max(h.h,d[i].high);h.l=Math.min(h.l,d[i].low);h.c=d[i].close}
- const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true}),H);
+ const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true,timeSet:'off'}),H);
  const keep=(R.sigs||[]).filter(s=>{const m=s.meta||{};
   if(!m.kz||!CRTV_KEY.includes(m.kz.t))return false;
   if(!HRS.includes(nyHour(m.ts[1],p)))return false;
