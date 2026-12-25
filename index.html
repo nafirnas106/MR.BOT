@@ -76,7 +76,7 @@ th{color:var(--mut);font-weight:600}
 <p class="note">Uses the CRT settings and timeframe chosen above and sends every new signal to Telegram. Crypto is checked every minute. Forex and gold need your Twelve Data key and each pair is checked every 20 minutes to stay inside the free limit. Keep the app open.</p>
 <h2>Weekly result: crypto and forex / gold</h2>
 <div class="bar"><button id="wkb">Update weekly table</button><button id="wkd"></button><button id="wkw"></button><span id="wkm" class="note"></span></div>
-<p class="note"><b>All markets: crypto + forex / gold</b></p><div class="sc"><table id="wkc"></table></div>
+<p class="note"><b>All markets: crypto + forex / gold</b></p><div class="sc"><table id="wkc"></table></div><table id="wkf" hidden></table>
 
 <p class="note">Counts every trade the selected indicator would have taken in the chosen week on the chart timeframe. A week runs from 00:00 UTC to 00:00 UTC: Friday to Friday (default) or Monday to Monday. Use the buttons to switch the week start and between this week and last week. Forex and gold use one Twelve Data request per pair.</p>
 <div style="display:none"><h2>Demo accounts (virtual money)</h2>
@@ -294,7 +294,7 @@ let D=[],CSVD=[],chart,cs,ls=[],pl=[],P={},ALL=[CRT],CUST=[],cur={id:null},saved
 const f=v=>v.toFixed(v>=100?2:v>=1?4:v>=.01?6:8),cv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const tm=t=>new Date(t*1000).toLocaleString([],{dateStyle:'short',timeStyle:'short'});
 const cls=s=>s=='TP2'||s=='TP1 hit'||s=='TP1 then BE'?'up':s=='SL'?'dn':'mid';
-const save=()=>{try{localStorage.setItem('ih3',JSON.stringify({id:cur.id,P}))}catch(e){}};
+const save=()=>{const n=$('srcnote');try{localStorage.setItem('ih3',JSON.stringify({id:cur.id,P}));if(localStorage.getItem('ih3')==null)throw 0;if(n&&/could not be saved/.test(n.textContent))n.textContent=''}catch(e){if(n)n.textContent='Settings could not be saved on this device (storage blocked). Open the app from the GitHub Pages link in Chrome and allow site data.'}};
 function nx(c,t){const v=SYMS[SYM][2]*Math.sqrt(TFS[TFI]/900),dp=c>=100?2:c>=1?4:c>=.01?6:8,r=q=>+q.toFixed(dp),cl=c*(1+(Math.random()-.5)*2*v+Math.sin(t/20000)*v*.15);return{time:t,open:r(c),close:r(cl),high:r(Math.max(c,cl)*(1+Math.random()*v*.4)),low:r(Math.min(c,cl)*(1-Math.random()*v*.4))}}
 function demo(){const st=TFS[TFI];let t=Math.floor(Date.now()/1000/st)*st-400*st,c=SYMS[SYM][1];D=[];for(let i=0;i<400;i++){const x=nx(c,t+i*st);D.push(x);c=x.close}}
 function parse(t){const o=[];t.split(/\r?\n/).forEach(l=>{const a=l.split(/[,;\t]/).map(s=>s.trim());if(a.length<5)return;let T=+a[0];if(!T||isNaN(T))T=Date.parse(a[0])/1000;else if(T>1e12)T/=1000;const[open,high,low,close]=a.slice(1,5).map(Number);if(T&&[open,high,low,close].every(isFinite))o.push({time:Math.floor(T),open,high,low,close})});o.sort((a,b)=>a.time-b.time);return o.filter((x,i)=>!i||x.time>o[i-1].time)}
@@ -331,7 +331,7 @@ function ensureP(x){P[x.id]=P[x.id]||{};x.params.forEach(([k,,d])=>{if(P[x.id][k
 function drawParams(){const b=$('params');b.innerHTML='';cur.params.forEach(([k,n,d,o])=>{const l=document.createElement('label'),bo=typeof d=='boolean';let i;
  if(o){i=document.createElement('select');o.forEach(v=>i.add(new Option(v,v)));i.value=P[cur.id][k]}
  else{i=document.createElement('input');if(bo){i.type='checkbox';i.checked=P[cur.id][k]}else{i.type='number';i.step='any';i.value=P[cur.id][k]}}
- i.onchange=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(o||bo||v>=0){P[cur.id][k]=v;save();render(true)}};l.append(n,i);b.append(l)})}
+ const up=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(!isNaN(v)&&(o||bo||v>=0)){P[cur.id][k]=v;save()}};i.oninput=up;i.onchange=()=>{up();render(true)};l.append(n,i);b.append(l)})}
 // CRT Key Level (independent): same CRT engine, 1H CRT candle by default, key levels FVG / OB / Old high-low / RB (breaker off), chart colours per key level type.
 const KLC={FVG:'rgba(244,114,182,.24)',OB:'rgba(59,108,240,.24)',OHP:'rgba(245,158,11,.30)',OLP:'rgba(245,158,11,.30)',RB:'rgba(168,85,247,.24)',BB:'rgba(20,184,166,.22)'};
 function crtKlCalc(d,p,H){const R=crtCalc(d,p,H);R.sigs=(R.sigs||[]).filter(s=>!(s.meta&&s.meta.kz&&s.meta.kz.t=='BB'));return R}
@@ -678,6 +678,7 @@ async function startLive(){RDY=false;stopLive();const tok=liveTok,S=SYMS[SYM],no
 function setSrc(v){stop();stopLive();$('csvbox').hidden=v!='csv';$('srcnote').textContent=v=='live'?'Connecting...':'Prices are simulated, or from your CSV.';if(v=='live'){startLive();return}RDY=true;if(v=='csv'&&CSVD.length)D=CSVD;else demo();render(true)}
 function stop(){clearInterval(timer);timer=null;$('live').textContent='Simulate candles (demo data only)';$('live').classList.remove('on')}
 function init(){
+ addEventListener('pagehide',()=>save());document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
  let s={};try{s=JSON.parse(localStorage.getItem('ih3'))||{}}catch(e){}
  P=s.P||{};savedId=s.id;
  try{const u=JSON.parse(localStorage.getItem('ih_ui2')||'{}');if(u.sym>=0&&u.sym<SYMS.length)SYM=u.sym;if(u.tf>=0&&u.tf<TFS.length)TFI=u.tf;UIS=u.src||'demo'}catch(e){}
