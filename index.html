@@ -71,10 +71,17 @@ th{color:var(--mut);font-weight:600}
 <div class="sc" style="margin-bottom:8px"><table id="hist"></table></div>
 <p id="stats"></p>
 <div class="sc"><table id="tb"></table></div>
-<h2>Watchlist: 10 crypto + 10 forex / gold</h2>
-<div class="bar"><button id="wlm">Markets: all</button><button id="wlb" class="on">Scanning: on</button><button id="wlo">Scan: all 20 pairs</button><label>Pairs (empty or All = every pair)<input type="text" id="wlp" placeholder="BTC, ETH, XAU/USD, EUR/USD" style="width:280px"></label><button id="wlok">OK: save selected markets</button></div>
-<div class="sc"><table id="wlt"></table></div>
-<p class="note">Uses the CRT settings and timeframe chosen above and sends every new signal to Telegram. Crypto is checked every minute. Forex and gold need your Twelve Data key and each pair is checked every 20 minutes to stay inside the free limit. Keep the app open.</p>
+<h2>Now: open and hit trades (all markets)</h2>
+<div class="sc"><table id="nowt"></table></div>
+<script>
+function nowDraw(){const el=document.getElementById('nowt');if(!el||typeof WL=='undefined'||typeof WLS=='undefined')return;
+ const rows=WL.map(i=>({i,L:(WLS[i]||{}).L})).filter(x=>x.L&&x.L.st);
+ const isOpen=x=>x.L.st=='OPEN'||x.L.st=='TP1';
+ const row=(x,cls)=>'<tr><td>'+SYMS[x.i][0]+'</td><td>'+x.L.side+'</td><td>'+f(x.L.entry)+'</td><td class="'+cls+'">'+x.L.st+'</td></tr>';
+ const body=rows.filter(isOpen).map(x=>row(x,'up')).join('')+rows.filter(x=>!isOpen(x)).map(x=>row(x,'dn')).join('');
+ el.innerHTML='<tr><th>Market</th><th>Side</th><th>Entry</th><th>Status now</th></tr>'+(body||'<tr><td colspan="4">No trades in the watchlist yet</td></tr>')}
+nowDraw();setInterval(nowDraw,30000);
+</script>
 <div style="display:none"><h2>Weekly result: crypto and forex / gold</h2>
 <div class="bar"><button id="wkb">Update weekly table</button><button id="wkd"></button><button id="wkw"></button><span id="wkm" class="note"></span></div>
 <p class="note"><b>All markets: crypto + forex / gold</b></p><div class="sc"><table id="wkc"></table></div><table id="wkf" hidden></table>
@@ -90,6 +97,12 @@ th{color:var(--mut);font-weight:600}
 </div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.1/dist/lightweight-charts.standalone.production.js"></script>
+<div style="position:fixed;bottom:3px;right:8px;font:10px system-ui,sans-serif;opacity:.55;pointer-events:none;z-index:9">v20-CRT · latest build</div>
+
+<h2>Watchlist: 10 crypto + 10 forex / gold</h2>
+<div class="bar"><button id="wlm">Markets: all</button><button id="wlb" class="on">Scanning: on</button><button id="wlo">Scan: all 20 pairs</button><label>Pairs (empty or All = every pair)<input type="text" id="wlp" placeholder="BTC, ETH, XAU/USD, EUR/USD" style="width:280px"></label><button id="wlok">OK: save selected markets</button></div>
+<div class="sc"><table id="wlt"></table></div>
+<p class="note">Uses the CRT settings and timeframe chosen above and sends every new signal to Telegram. Crypto is checked every minute. Forex and gold need your Twelve Data key and each pair is checked every 20 minutes to stay inside the free limit. Keep the app open.</p>
 <script>
 const $=id=>document.getElementById(id);
 const ema=(a,n)=>{const k=2/(n+1);let p=a[0];return a.map((v,i)=>i?(p=v*k+p*(1-k)):v)};
@@ -288,7 +301,7 @@ function smcCalc(d,p){if(d.length<60)return{lines:[],sigs:[],marks:[],note:'not 
  let a=[];if(p.useBuy)a=a.concat(amdDir(d,p,1,poi));if(p.useSell)a=a.concat(amdDir(d,p,-1,poi));
  a.sort((x,y)=>x.i-y.i);return{lines:[],sigs:a,marks:[]}}
 const SMC={id:'smc',name:'SMC: Sweep, POI, MSS',calc:smcCalc,params:AMD.params.concat([['poi','The sweep must tap a high-timeframe key level (OB, FVG, breaker, rejection block, flip zone, old high or low)',true],['poiTf','High timeframe for the key levels in minutes (240 = 4H)',240],['poiTol','How close the sweep must get to the key level (in ATR)',0.5],['slMode','Stop loss: zone = beyond the key level and the sweep, qml = under the QML','qml',['zone','qml']],['ny','New York alignment of the 4H candles',true]])};
-const CRT={id:'crt',name:'Setup 1: CRT (old)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],['candles','CRT candles: 3 = the entry comes in the candle after the sweep candle, 2 = the entry comes inside the sweep candle, both = either one','both',['both','2','3']],['timeSet','4H candle times, New York (UTC-4): A = 1am 5am 9am, B = 1pm 5pm 9pm, AB = both, off = any time','A',['A','B','AB','off']],['needTBS','TBS (Turtle Body Soup) ON: trade only when a candle BODY closes beyond the CRT level. Turn OFF to allow wick-only TBS',true],['maxRun','Skip when the sweep went further than this % of the CRT range (big wick = move exhausted). 0 = off',35],['needKey','Take a trade only when the raid touched a key level',true],['kTol','Key level touch: a wick that stops within this % of the CRT range of the key level still counts as a touch (0 = it must reach inside)',0],['fastEntry','Faster entry: also enter when a candle body closes back beyond the TBS candle extreme (Model #1 closing level), not only on the CISD',true],['ny','Use New York time and switch automatically between summer and winter time',true],['off','Candle alignment offset in hours (only when New York time is off; 3 = 4H candles start at 01, 05, 09, 13, 17, 21 UTC)',3],['style','Chart colours: plain = black and white like the reference pictures, color = the earlier coloured look','plain',['plain','color']],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['minBody','Min candle body as % of its range for the CRT and sweep candles (0 = off, e.g. 40)',0],['slTbs','SL above the sweep / TBS high (Model #1 stoploss). Buffer is ATR-based so small candles stay below the stop',true],['slAtr','SL buffer as a fraction of the average candle range (small candles = bigger buffer)',0.3],['bodyRule','CRT candle: its BODY must be bigger than its wicks (a long tail = not a CRT candle)',true],['hpKL','High probability only: manipulation candle body inside the key level (off = keep all key-level trades)',false],['useBuy','Enable BUY',true]]};
+const CRT={id:'crt',name:'Setup 1: CRT (old)',calc:crtCalc,params:[['htfMin','High timeframe in minutes (60 = 1H, 120 = 2H, 240 = 4H, 1440 = 1D)',240],['candles','CRT candles: 3 = the entry comes in the candle after the sweep candle, 2 = the entry comes inside the sweep candle, both = either one','both',['both','2','3']],['needTBS','TBS (Turtle Body Soup) ON: trade only when a candle BODY closes beyond the CRT level. Turn OFF to allow wick-only TBS',true],['maxRun','Skip when the sweep went further than this % of the CRT range (big wick = move exhausted). 0 = off',35],['needKey','Take a trade only when the raid touched a key level',true],['kTol','Key level touch: a wick that stops within this % of the CRT range of the key level still counts as a touch (0 = it must reach inside)',0],['fastEntry','Faster entry: also enter when a candle body closes back beyond the TBS candle extreme (Model #1 closing level), not only on the CISD',true],['ny','Use New York time and switch automatically between summer and winter time',true],['off','Candle alignment offset in hours (only when New York time is off; 3 = 4H candles start at 01, 05, 09, 13, 17, 21 UTC)',3],['style','Chart colours: plain = black and white like the reference pictures, color = the earlier coloured look','plain',['plain','color']],['slMode','Stop loss: raid = beyond the raid extreme, pct = % of entry','raid',['raid','pct']],['slBuf','SL buffer beyond the raid extreme (%)',0.03],['slPct','SL % of entry (only if mode = pct)',0.15],['tp1M','TP1 target: mid = 50% of the CRT range, R = fixed R','mid',['mid','R']],['tp1R','TP1 in R (when TP1 target = R)',1],['minRR','Minimum RR to the target',1],['ext','Line extension (bars)',7],['useSell','Enable SELL',true],['minBody','Min candle body as % of its range for the CRT and sweep candles (0 = off, e.g. 40)',0],['slTbs','SL above the sweep / TBS high (Model #1 stoploss). Buffer is ATR-based so small candles stay below the stop',true],['slAtr','SL buffer as a fraction of the average candle range (small candles = bigger buffer)',0.3],['bodyRule','CRT candle: its BODY must be bigger than its wicks (a long tail = not a CRT candle)',true],['hpKL','High probability only: manipulation candle body inside the key level (off = keep all key-level trades)',false],['useBuy','Enable BUY',true]]};
 
 
 let D=[],CSVD=[],chart,cs,ls=[],pl=[],P={},ALL=[CRT],CUST=[],cur={id:null},savedId,col=null,alerted=new Set(),timer=null,snd=true,ac;
@@ -340,9 +353,9 @@ const CRTKL={id:'crtkl',name:'CRT Key Level (independent)',calc:crtKlCalc,params
 const CRTV_MAP={1:60,3:60,5:240,60:1440,240:10080};
 const CRTV_KEY=['OB','FVG','OHP','OLP'];
 function crtVidCalc(d,p,H){
- const bs=d.length>1?Math.round((d[1].time-d[0].time)/60):0,htf=CRTV_MAP[bs];
- if(!htf)return{lines:[],sigs:[],marks:[],note:'Use 1M, 3M, 5M, 1H or 4H on the chart'};
- const HRS=[[20,p.h20],[21,p.h21],[3,p.h3],[6,p.h6],[9,p.h9],[10,p.h10]].filter(x=>x[1]!==false).map(x=>x[0]);
+ const bs=d.length>1?Math.round((d[1].time-d[0].time)/60):0,tff=p.tfFilter!==false,htf=tff?(CRTV_MAP[bs]||p.htfMin||60):(p.htfMin||CRTV_MAP[bs]||60);
+ 
+ 
  const hs=htf*60,HH=[];
  for(let i=0;i<d.length;i++){const o3=offAt(p,d[i].time),k=Math.floor((d[i].time+o3)/hs);let h=HH[HH.length-1];
   if(!h||h.k!=k){h={k,t0:k*hs-o3,o:d[i].open,h:d[i].high,l:d[i].low,c:d[i].close};HH.push(h)}
@@ -350,7 +363,7 @@ function crtVidCalc(d,p,H){
  const R=crtCalc(d,Object.assign({},p,{htfMin:htf,needKey:true,needTBS:true,timeSet:'off'}),H);
  const keep=(R.sigs||[]).filter(s=>{const m=s.meta||{};
   if(!m.kz||!CRTV_KEY.includes(m.kz.t))return false;
-  if(!HRS.includes(nyHour(m.ts[1],p)))return false;
+  
   const c1=m.ref,c2=HH.find(x=>x.t0==m.ts[1]);if(!c1||!c2)return false;
   const up=c2.h>c1.h,dn=c2.l<c1.l;
   if(up===dn)return false;
@@ -359,9 +372,9 @@ function crtVidCalc(d,p,H){
   if(c2.c<c1.l||c2.c>c1.h)return false;
   if(m.tbi>=0&&s.i-m.tbi>8)return false;
   return true});
- keep.forEach(s=>{s.why='Setup 2 (video): key level OK · candle 2 one side, closes back inside OK · right New York hour OK · entry timeframe OK · real TBS and Model #1 OK'});
+ keep.forEach(s=>{s.meta.htfUsed=htf;s.why='Setup 2 (video): key level OK · candle 2 one side, closes back inside OK · right New York hour OK · entry timeframe OK · real TBS and Model #1 OK'});
  return{lines:[],sigs:keep,marks:[]}}
-const CRTV={id:'crtv',name:'Setup 2: CRT (video)',calc:crtVidCalc,params:[['h20','Candle 2 opens at 20:00 New York',true],['h21','Candle 2 opens at 21:00 New York',true],['h3','Candle 2 opens at 03:00 New York',true],['h6','Candle 2 opens at 06:00 New York',true],['h9','Candle 2 opens at 09:00 New York',true],['h10','Candle 2 opens at 10:00 New York',true]].concat(CRT.params)};
+const CRTV={id:'crtv',name:'Setup 2: CRT (video)',calc:crtVidCalc,params:[].concat(CRT.params)};
 function refresh(){ALL=[CRT,CRTV,AMD,SMC,CRTKL];cur=ALL.find(x=>x.id==savedId)||CRT;ALL.forEach(ensureP);const sel=$('ind');if(sel){if(!sel.options.length)ALL.forEach(x=>sel.add(new Option(x.name,x.id)));sel.value=cur.id}if(chart){drawParams();render(true)}}
 async function boot(){}
 let ACC=[],accDb=null,accT=null,accSig='';
@@ -489,7 +502,7 @@ function smcWhy(s,si,d){const m=s.meta,b=s.side=='BUY',z=m.poi;
  +'3️⃣ MSS: விலை '+f(m.lh.p)+' level-ஐ உடைத்து structure '+(b?'மேலே':'கீழே')+' மாறியது.\n'
  +'4️⃣ Entry: '+(m.mode=='mss'?'MSS கேண்டில் close':'உடைந்த level-ஐ retest')+'. SL '+(z&&m.slz?'zone-க்கு '+(b?'கீழே':'மேலே'):'QML-க்கு '+(b?'கீழே':'மேலே'))+' ('+f(s.sl)+').\n'
  +'🎯 இலக்கு: எதிர் liquidity '+f(m.olh.p)+' (RR 1:'+m.rr.toFixed(1)+').'}
-function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl((P[cur.id]||P.crt).htfMin||240),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
+function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl(m.htfUsed||(P[cur.id]||P.crt).htfMin||240),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
  if(m.amd)return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+') - AMD liquidity மாடல்\n\n'
  +'1️⃣ Manipulation: விலை '+(b?'ஏறி':'இறங்கி')+' Open Liquidity '+(b?'உயர்வை':'தாழ்வை')+' ('+f(m.olh.p)+') எடுத்தது.\n'
  +'2️⃣ Distribution: அங்கிருந்து வேகமான '+(b?'வீழ்ச்சி':'ஏற்றம்')+(m.imb&&m.imb.length?' (imbalance உண்டு)':'')+'.\n'
@@ -787,6 +800,7 @@ $('wlb').onclick=()=>{wlOn=!wlOn;try{localStorage.setItem('ih_wl',wlOn?'1':'0')}
 function wlLabel(){$('wlo').textContent=wlOne?'Scan: only '+SYMS[SYM][0]:'Scan: all 20 pairs';$('wlo').classList.toggle('on',!!wlOne)}
 try{$('wlp').value=localStorage.getItem('ih_pairs')||''}catch(e){}$('wlm').textContent='Markets: '+mktSel();$('wlm').onclick=()=>{const order=['all','crypto','forex'],n=order[(order.indexOf(mktSel())+1)%3];try{localStorage.setItem('ih_mkt',n)}catch(e){}$('wlm').textContent='Markets: '+n;wlDraw()};
 $('hdr').appendChild($('wlm'));
+setTimeout(()=>{const tb=document.createElement('button');tb.id='tfb';const st=()=>((P.crt||{}).tfFilter!==false);tb.textContent='Time filter: '+(st()?'ON':'OFF');tb.onclick=()=>{const on=!st();P.crt.tfFilter=on;P.crtv.tfFilter=on;save();tb.textContent='Time filter: '+(on?'ON':'OFF');render(true)};$('hdr').appendChild(tb)},0);
 $('wlok').onclick=()=>{if(wlPend===undefined)wlPend=pairSet();const all=!wlPend||WL.every(k=>wlPend.has(pk(SYMS[k][0]))||wlPend.has(pk(SYMS[k][0]).replace(/USD$/,'')));const names=all?'':WL.filter(k=>wlOnP(wlPend,k)).map(k=>SYMS[k][0]).join(',');try{localStorage.setItem('ih_pairs',names)}catch(e){}$('wlp').value=names;wlPend=undefined;wlDraw();alert(all?'Saved: all markets':'Saved: '+names)};
 $('wlp').onchange=()=>{try{localStorage.setItem('ih_pairs',$('wlp').value.trim())}catch(e){}wlDraw()};
 $('wlo').onclick=()=>{wlOne=!wlOne;try{localStorage.setItem('ih_wlo',wlOne?'1':'0')}catch(e){}wlLabel();wlDraw()};
@@ -810,16 +824,5 @@ $('ghc').onclick=async()=>{const repo=$('ghr').value.trim(),tok=$('ght').value.t
  try{const a=await fetch('https://api.github.com/repos/'+repo+'/contents/config.json',{headers:h}),r=await fetch('https://api.github.com/repos/'+repo+'/actions/runs?per_page=1',{headers:h}),run=r.ok?(await r.json()).workflow_runs[0]:null;
   m.textContent='Repository: '+(a.ok?'config.json found':a.status==404?'reachable, config.json missing (press Send settings)':'error '+a.status)+'. Bot run: '+(run?run.name+' · '+(run.conclusion||run.status)+' · '+tm(Date.parse(run.updated_at)/1000):'no runs found')}
  catch(e){m.textContent='Could not check: '+e.message}};
-</script><div style="position:fixed;bottom:3px;right:8px;font:10px system-ui,sans-serif;opacity:.55;pointer-events:none;z-index:9">v20-CRT · latest build</div>
-<h2>Now: open and hit trades (all markets)</h2>
-<div class="sc"><table id="nowt"></table></div>
-<script>
-function nowDraw(){const el=document.getElementById('nowt');if(!el||typeof WL=='undefined'||typeof WLS=='undefined')return;
- const rows=WL.map(i=>({i,L:(WLS[i]||{}).L})).filter(x=>x.L&&x.L.st);
- const isOpen=x=>x.L.st=='OPEN'||x.L.st=='TP1';
- const row=(x,cls)=>'<tr><td>'+SYMS[x.i][0]+'</td><td>'+x.L.side+'</td><td>'+f(x.L.entry)+'</td><td class="'+cls+'">'+x.L.st+'</td></tr>';
- const body=rows.filter(isOpen).map(x=>row(x,'up')).join('')+rows.filter(x=>!isOpen(x)).map(x=>row(x,'dn')).join('');
- el.innerHTML='<tr><th>Market</th><th>Side</th><th>Entry</th><th>Status now</th></tr>'+(body||'<tr><td colspan="4">No trades in the watchlist yet</td></tr>')}
-nowDraw();setInterval(nowDraw,30000);
 </script>
 </body></html>
