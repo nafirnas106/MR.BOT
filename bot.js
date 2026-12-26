@@ -107,7 +107,7 @@ function crtCalc(d,p){
   const b=side=='BUY';let rr=(b?tp-en:en-tp)/Math.abs(en-sl);
   if(!(rr>0)||rr<p.minRR)continue;
   const ex=b?st.lo:st.hi,kz=klPick(H,j2,ref,b,ex,en,m3?c2.c:en,p.kTol);if(p.needKey!==false&&!kz)continue;
-  if(p.bodyRule!==false){const rb=Math.abs(ref.c-ref.o),rw=(ref.h-Math.max(ref.o,ref.c))+(Math.min(ref.o,ref.c)-ref.l);if(rb<rw)continue}   // CRT candle: its body must be bigger than its wicks (tail longer than body = not a CRT candle)
+  if(p.bodyRule!==false){const rb=Math.abs(ref.c-ref.o),rw=(ref.h-Math.max(ref.o,ref.c))+(Math.min(ref.o,ref.c)-ref.l);if(rb<rw)continue;const cb=Math.abs(c2.c-c2.o),cw=(c2.h-Math.max(c2.o,c2.c))+(Math.min(c2.o,c2.c)-c2.l);if(cb<cw)continue}   // CRT candle: its body must be bigger than its wicks (tail longer than body = not a CRT candle)
   if(kz&&!p.slTbs){const bf=1+p.slBuf/100;sl=b?Math.min(kz.bot,st.lo)*(2-bf):Math.max(kz.top,st.hi)*bf;rr=(b?tp-en:en-tp)/Math.abs(en-sl);if(!(rr>0)||rr<p.minRR)continue}   // SL always beyond the whole key level, never inside it
   if(p.hpKL&&kz){const bl=Math.max(c2.o,c2.c),bh=Math.min(c2.o,c2.c);if(!(bl>=kz.bot&&bh<=kz.top))continue}   // high probability only (optional, off by default)
   const run=(b?ref.l-ex:ex-ref.h)/(ref.h-ref.l);if(p.maxRun>0&&run*100>p.maxRun)continue;   // big wick = move already exhausted: skip, wait for the next candle
