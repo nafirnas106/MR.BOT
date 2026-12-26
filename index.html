@@ -72,15 +72,15 @@ th{color:var(--mut);font-weight:600}
 <p id="stats"></p>
 <div class="sc"><table id="tb"></table></div>
 <h2>Watchlist: 10 crypto + 10 forex / gold</h2>
-<div class="bar"><button id="wlb" class="on">Scanning: on</button><button id="wlo">Scan: all 20 pairs</button><label>Pairs (empty or All = every pair)<input type="text" id="wlp" placeholder="BTC, ETH, XAU/USD, EUR/USD" style="width:280px"></label><button id="wlok">OK: save selected markets</button></div>
+<div class="bar"><button id="wlm">Markets: all</button><button id="wlb" class="on">Scanning: on</button><button id="wlo">Scan: all 20 pairs</button><label>Pairs (empty or All = every pair)<input type="text" id="wlp" placeholder="BTC, ETH, XAU/USD, EUR/USD" style="width:280px"></label><button id="wlok">OK: save selected markets</button></div>
 <div class="sc"><table id="wlt"></table></div>
 <p class="note">Uses the CRT settings and timeframe chosen above and sends every new signal to Telegram. Crypto is checked every minute. Forex and gold need your Twelve Data key and each pair is checked every 20 minutes to stay inside the free limit. Keep the app open.</p>
-<h2>Weekly result: crypto and forex / gold</h2>
+<div style="display:none"><h2>Weekly result: crypto and forex / gold</h2>
 <div class="bar"><button id="wkb">Update weekly table</button><button id="wkd"></button><button id="wkw"></button><span id="wkm" class="note"></span></div>
 <p class="note"><b>All markets: crypto + forex / gold</b></p><div class="sc"><table id="wkc"></table></div><table id="wkf" hidden></table>
 
 <p class="note">Counts every trade the selected indicator would have taken in the chosen week on the chart timeframe. A week runs from 00:00 UTC to 00:00 UTC: Friday to Friday (default) or Monday to Monday. Use the buttons to switch the week start and between this week and last week. Forex and gold use one Twelve Data request per pair.</p>
-<div style="display:none"><h2>Demo accounts (virtual money)</h2>
+</div><div style="display:none"><h2>Demo accounts (virtual money)</h2>
 <p class="note">Choose an indicator above, then press Start on an account. It opens and closes trades by itself using the risk % you set. It runs only while this page is open. Fills have no spread or slippage.</p>
 <div class="bar"><label>Name<input type="text" id="na" placeholder="Demo 1"></label><label>Balance<input type="number" id="nb" value="10000"></label><label>Risk %<input type="number" id="nr" value="1" step="0.1"></label><button id="nc" class="on">Create demo account</button></div>
 <div id="accs"></div>
@@ -329,10 +329,10 @@ function render(fit){try{const K=kpal();if(K.id!=LSTY){LSTY=K.id;theme()}}catch(
  if(L&&L.i==D.length-1){const k=($('src').value=='live'?(L.meta&&L.meta.amd?'amd':'crt'):'demo')+':'+SYMS[SYM][0]+':'+TFI+':'+D[L.i].time;if(!alerted.has(k)){alerted.add(k);if(!seen(k))fire(L)}}
  RX=R;ovD=1;hdrUpd(L);if($('src').value=='live')try{nfCheck(R.sigs||[],SYM,D)}catch(e){}if(fit)focusView(L);paper()}
 function ensureP(x){P[x.id]=P[x.id]||{};x.params.forEach(([k,,d])=>{if(P[x.id][k]===undefined)P[x.id][k]=d})}
-function drawParams(){const b=$('params');b.innerHTML='';cur.params.forEach(([k,n,d,o])=>{const l=document.createElement('label'),bo=typeof d=='boolean';let i;
+function drawParams(){const b=$('params');b.innerHTML='';document.querySelectorAll('.htfm').forEach(x=>x.remove());const hostH=$('hdr');cur.params.forEach(([k,n,d,o])=>{const l=document.createElement('label'),bo=typeof d=='boolean';let i;
  if(o){i=document.createElement('select');o.forEach(v=>i.add(new Option(v,v)));i.value=P[cur.id][k]}
  else{i=document.createElement('input');if(bo){i.type='checkbox';i.checked=P[cur.id][k]}else{i.type='number';i.step='any';i.value=P[cur.id][k]}}
- const up=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(o||bo||(!isNaN(v)&&v>=0)){P[cur.id][k]=v;save()}};i.oninput=up;i.onchange=()=>{up();render(true)};l.append(n,i);b.append(l)})}
+ const up=()=>{const v=o?i.value:bo?i.checked:parseFloat(i.value);if(o||bo||(!isNaN(v)&&v>=0)){P[cur.id][k]=v;save()}};i.oninput=up;i.onchange=()=>{up();render(true)};if(k=='htfMin')l.className='htfm';l.append(n,i);(k=='htfMin'?hostH:b).append(l)});if(hostH&&$('wlm'))hostH.append($('wlm'))}
 // CRT Key Level (independent): same CRT engine, 1H CRT candle by default, key levels FVG / OB / Old high-low / RB (breaker off), chart colours per key level type.
 const KLC={FVG:'rgba(244,114,182,.24)',OB:'rgba(59,108,240,.24)',OHP:'rgba(245,158,11,.30)',OLP:'rgba(245,158,11,.30)',RB:'rgba(168,85,247,.24)',BB:'rgba(20,184,166,.22)'};
 function crtKlCalc(d,p,H){const R=crtCalc(d,p,H);R.sigs=(R.sigs||[]).filter(s=>!(s.meta&&s.meta.kz&&s.meta.kz.t=='BB'));return R}
@@ -758,7 +758,8 @@ try{JSON.parse(localStorage.getItem('ih_log')||'[]').forEach(x=>{$('log').queryS
 const WL=[0,1,2,3,4,5,6,7,8,9,40,30,31,32,33,34,35,36,38,39],WLS={};let wlOn=1,wlBusy=0,wlLastF=0,wlOne=0,wkBusy=0;function pk(s){return String(s).toUpperCase().replace(/[^A-Z0-9]/g,'')}
 function pairSet(){let L=[];try{L=(localStorage.getItem('ih_pairs')||'').split(/[,;\s]+/).map(pk).filter(Boolean)}catch(e){}return !L.length||L.includes('ALL')?null:new Set(L)}
 function pairOk(i){const S=pairSet(),n=pk(SYMS[i][0]);return !S||S.has(n)||S.has(n.replace(/USD$/,''))}
-const wlList=()=>wlOne?[SYM]:WL.filter(pairOk);
+const mktSel=()=>{try{return localStorage.getItem('ih_mkt')||'all'}catch(e){return 'all'}};
+const wlList=()=>wlOne?[SYM]:WL.filter(pairOk).filter(i=>{const m=mktSel();return m=='all'||(m=='crypto'?SYMS[i][3]=='Crypto':SYMS[i][3]!='Crypto')});
 try{wlOn=localStorage.getItem('ih_wl')!=='0'}catch(e){}
 try{wlOne=localStorage.getItem('ih_wlo')==='1'}catch(e){}
 async function wlCandles(i){const S=SYMS[i];let k;
@@ -784,7 +785,9 @@ $('wlt').onclick=e=>{if(e.target.matches&&e.target.matches('input[data-tk]')){wl
 $('wlb').textContent='Scanning: '+(wlOn?'on':'off');$('wlb').classList.toggle('on',!!wlOn);
 $('wlb').onclick=()=>{wlOn=!wlOn;try{localStorage.setItem('ih_wl',wlOn?'1':'0')}catch(e){}$('wlb').textContent='Scanning: '+(wlOn?'on':'off');$('wlb').classList.toggle('on',!!wlOn)};
 function wlLabel(){$('wlo').textContent=wlOne?'Scan: only '+SYMS[SYM][0]:'Scan: all 20 pairs';$('wlo').classList.toggle('on',!!wlOne)}
-try{$('wlp').value=localStorage.getItem('ih_pairs')||''}catch(e){}$('wlok').onclick=()=>{if(wlPend===undefined)wlPend=pairSet();const all=!wlPend||WL.every(k=>wlPend.has(pk(SYMS[k][0]))||wlPend.has(pk(SYMS[k][0]).replace(/USD$/,'')));const names=all?'':WL.filter(k=>wlOnP(wlPend,k)).map(k=>SYMS[k][0]).join(',');try{localStorage.setItem('ih_pairs',names)}catch(e){}$('wlp').value=names;wlPend=undefined;wlDraw();alert(all?'Saved: all markets':'Saved: '+names)};
+try{$('wlp').value=localStorage.getItem('ih_pairs')||''}catch(e){}$('wlm').textContent='Markets: '+mktSel();$('wlm').onclick=()=>{const order=['all','crypto','forex'],n=order[(order.indexOf(mktSel())+1)%3];try{localStorage.setItem('ih_mkt',n)}catch(e){}$('wlm').textContent='Markets: '+n;wlDraw()};
+$('hdr').appendChild($('wlm'));
+$('wlok').onclick=()=>{if(wlPend===undefined)wlPend=pairSet();const all=!wlPend||WL.every(k=>wlPend.has(pk(SYMS[k][0]))||wlPend.has(pk(SYMS[k][0]).replace(/USD$/,'')));const names=all?'':WL.filter(k=>wlOnP(wlPend,k)).map(k=>SYMS[k][0]).join(',');try{localStorage.setItem('ih_pairs',names)}catch(e){}$('wlp').value=names;wlPend=undefined;wlDraw();alert(all?'Saved: all markets':'Saved: '+names)};
 $('wlp').onchange=()=>{try{localStorage.setItem('ih_pairs',$('wlp').value.trim())}catch(e){}wlDraw()};
 $('wlo').onclick=()=>{wlOne=!wlOne;try{localStorage.setItem('ih_wlo',wlOne?'1':'0')}catch(e){}wlLabel();wlDraw()};
 const wkLbl=()=>{$('wkd').textContent=wkDow()==1?'Week: Monday to Monday':'Week: Friday to Friday';$('wkw').textContent=wkWhich()?'Showing: last week':'Showing: this week'},wkRef=()=>{wkLbl();wkDraw();if(RX)$('hist').innerHTML=histHtml(RX.sigs)};
