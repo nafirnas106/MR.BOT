@@ -124,7 +124,7 @@ const CRT={id:'crt',name:'Setup 1: CRT (old)',calc:crtCalc,params:[['htfMin','Hi
 
 const pipSz=(si=SYM)=>{const n=SYMS[si][0];return n.startsWith('XAU')?.1:n.startsWith('XAG')?.01:n.includes('JPY')?.01:SYMS[si][3]=='Forex'?.0001:1};
 function sigMsg(s,si,d){si=si==null?SYM:si;d=d||D;const b=s.side=='BUY',m=s.meta||{},pz=pipSz(si),pp=v=>SYMS[si][3]=='Crypto'?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips';
- return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):crtHl(P.crt.htfMin)+' CRT')+' · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
+ return (b?'🟢 ':'🔴 ')+'<b>'+s.side+' '+SYMS[si][0].replace('/','')+'</b> · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):crtHl((s.meta||{}).htfUsed||P.crt.htfMin)+' CRT')+' · '+TFN[TFI]+'\n\nEntry: <b>'+f(s.entry)+'</b>\nSL: '+f(s.sl)+' ('+pp(s.sl)+')\nTP1: '+f(s.tp1)+' ('+pp(s.tp1)+')\nTP2: '+f(s.tp2)+' ('+pp(s.tp2)+')\nRR 1:'+(m.rr||s.r2).toFixed(1)+'\n\n🕒 '+tm(d[s.i].time)}
 const KLT={FVG:'FVG: விலை வேகமாகச் சென்று விட்டுச் சென்ற இடைவெளி',IFVG:'IFVG: உடைந்த FVG எதிர்த் திசையில் தடை/ஆதரவாக மாறியது',OB:'Order Block: பெரிய ஆர்டர் இருந்த கேண்டில் பகுதி',BB:'Breaker Block: உடைந்த Order Block எதிர்த் திசை மண்டலமாக மாறியது',RB:'Rejection Block: நீண்ட திரி உள்ள கேண்டில், விலை நிராகரித்த இடம்',OHP:'OHP: பழைய உயர்வு எடுக்கப்பட்ட இடம்',OLP:'OLP: பழைய தாழ்வு எடுக்கப்பட்ட இடம்'};
 function smcWhy(s,si,d){const m=s.meta,b=s.side=='BUY',z=m.poi;
  return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+')\n\n'
@@ -133,7 +133,7 @@ function smcWhy(s,si,d){const m=s.meta,b=s.side=='BUY',z=m.poi;
  +'3️⃣ MSS: விலை '+f(m.lh.p)+' level-ஐ உடைத்து structure '+(b?'மேலே':'கீழே')+' மாறியது.\n'
  +'4️⃣ Entry: '+(m.mode=='mss'?'MSS கேண்டில் close':'உடைந்த level-ஐ retest')+'. SL '+(z&&m.slz?'zone-க்கு '+(b?'கீழே':'மேலே'):'QML-க்கு '+(b?'கீழே':'மேலே'))+' ('+f(s.sl)+').\n'
  +'🎯 இலக்கு: எதிர் liquidity '+f(m.olh.p)+' (RR 1:'+m.rr.toFixed(1)+').'}
-function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl(P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
+function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s,si,d);const m=s.meta||{},b=s.side=='BUY',lab=crtHl((s.meta||{}).htfUsed||P.crt.htfMin),r=m.ref||{h:0,l:0},k=m.kz,ts=m.ts||[0,0,0],rp=m.run!=null?Math.round(m.run*100):0;
  return '📌 <b>ஏன் இந்த ட்ரேட்?</b> ('+SYMS[si][0].replace('/','')+' '+s.side+')\n\n'
  +'1️⃣ கேண்டில் 1 ('+lab+', '+nyh(ts[0])+' NY): வரம்பு அமைத்தது - உயர்வு '+f(r.h)+', தாழ்வு '+f(r.l)+'.\n'
  +'2️⃣ கேண்டில் 2 ('+nyh(ts[1])+'): வரம்பின் '+(b?'தாழ்வை':'உயர்வை')+' உடைத்து (sweep) liquidity எடுத்தது. Wick சிறியது ('+rp+'%), manipulation முடிந்தது'+(m.m3?', கேண்டில் வரம்புக்குள் மூடியது':'')+'.\n'
@@ -142,7 +142,7 @@ function whyMsg(s,si,d){si=si==null?SYM:si;if(s.meta&&s.meta.amd)return smcWhy(s
  +'🎯 இலக்கு: '+lab+' CRT '+(b?'உயர்வு':'தாழ்வு')+' '+f(s.tp2)+'.\n'
  +(k?'🔑 Key level: '+KLT[k.t]+' ('+(k.bot==k.top?f(k.bot):f(k.bot)+' – '+f(k.top))+'). Sweep இந்த key level-ஐ தொட்டு திரும்பியதால் ட்ரேட் எடுக்கப்பட்டது.':'🔑 Key level: எதுவும் இல்லை, CRT விதிகள் மட்டும் பூர்த்தியானது.')}
 function resMsg(s,si,st){const b=s.side=='BUY',nm=SYMS[si][0].replace('/',''),pz=pipSz(si),cr=SYMS[si][3]=='Crypto',
- mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',m=s.meta||{},h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):crtHl(P.crt.htfMin)+' CRT');
+ mv=v=>cr?(Math.abs(v-s.entry)/s.entry*100).toFixed(2)+'%':(Math.abs(v-s.entry)/pz).toFixed(1)+' pips',m=s.meta||{},h=(b?'🟢 ':'🔴 ')+s.side+' '+nm+' · '+(m.amd?(m.smc?'SMC · POI':'AMD · QML'):crtHl((s.meta||{}).htfUsed||P.crt.htfMin)+' CRT');
  return st=='TP2'?'🎯 <b>TP2 hit</b> · '+h+'\n+'+mv(s.tp2)
  :st=='SL'?'❌ <b>SL hit</b> · '+h+'\n−'+mv(s.sl)
  :st=='TP1 hit'?'✅ <b>TP1 hit</b> · '+h+'\n+'+mv(s.tp1)+(BE?'\nStop moved to entry (break-even)':'')
@@ -306,6 +306,7 @@ function analyse(w,si,d,cfg){const I=IND[w.indicator||'crt']||CRT,pr={...dpOf(I)
  sg.forEach(s=>{if(s.st)return;s.st='OPEN';for(let j=s.i+1;j<d.length;j++)if(step(s,d[j],j))break});
  const fresh=L&&d.length-1-L.i<age&&(L.st=='OPEN'||L.st=='TP1 hit')&&!ST.sent[key(L)]?key(L):null;
  if(fresh)out.push({k:fresh,kind:'sig',m:sigMsg(L,si,d)},{k:fresh,kind:'why',m:whyMsg(L,si,d)});
+  if(!fresh){const why=!L?'no signal on this chart':(ST.sent[key(L)]?'already sent':!(L.st=='OPEN'||L.st=='TP1 hit')?'last signal is closed ('+L.st+')':'last signal is '+(d.length-1-L.i)+' candles old (limit '+age+')');console.log(w.name+': no message -',why)}
  sg.forEach(s=>{const k=key(s),n=ST.sent[k];if((n||k==fresh)&&s.st!='OPEN'&&(n?n.st:'OPEN')!=s.st)out.push({k,kind:'res',st:s.st,R:s.R,side:s.side,sym:w.symbol,ind:I.id,t:d[s.i].time,m:resMsg(s,si,s.st)})});
  return out}
 const wkStart=(ms,dow)=>{const x=new Date(ms),back=(x.getUTCDay()-dow+7)%7;return Date.UTC(x.getUTCFullYear(),x.getUTCMonth(),x.getUTCDate()-back)};   // 00:00 UTC of the last Friday (5) or Monday (1)
