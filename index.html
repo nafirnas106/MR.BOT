@@ -221,7 +221,10 @@ function crtCalc(d,p){
    LN.push({c:'#e5384f',n:'CRT H',v:sp(ref.h,ref.i0),short:true},{c:'#0e8f7e',n:'CRT L',v:sp(ref.l,ref.i0),short:true},{c:'#8b93a1',n:'50%',v:sp((ref.h+ref.l)/2,ref.i0),short:true},
     {c:'#14181f',n:'Entry',v:sp(s.entry,i),short:true},{c:'#e5384f',n:'SL',v:sp(s.sl,i),short:true},{c:'#0e8f7e',n:'TP1 50%',v:sp(s.tp1,i),short:true},{c:'#0e8f7e',n:'TP2 100%',v:sp(s.tp2,i),short:true})}
   st.done=true;live.push(s);S.push(s)}}
- KZ=klZones(H,H.length,KLP).filter(z=>z.i!=null).sort((a,b)=>b.i-a.i).slice(0,6).map(z=>({t:z.t,top:z.top,bot:z.bot,i:z.i}));   // key level zones, drawn as light grey bands
+ if(d===D)KZ=klZones(H,H.length,KLP).filter(z=>z.i!=null).sort((a,b)=>b.i-a.i).slice(0,6).map(z=>({t:z.t,top:z.top,bot:z.bot,i:z.i}));   // key level zones, drawn as light grey bands
+  if(d===D){RNG=[];const lastS=S[S.length-1],cand=H[H.length-2];
+   if(lastS&&lastS.meta&&lastS.meta.ref&&(!cand||lastS.meta.ref.i0>=cand.i0))RNG=[{r:lastS.meta.ref,s:lastS}];
+   else if(cand&&cand.cnt>=need)RNG=[{r:cand,s:null}]}   // latest CRT candle: a taken setup, or the newest completed candle (when the candle before was not valid)
  return{lines:LN,sigs:S,marks:M}}
 // AMD (accumulation, manipulation, distribution): open liquidity high -> fast drop with imbalance -> sweep of the low liquidity (OCL)
 // -> MSS (close above the last lower high) -> entry at the broken level (SBR), stop under QML, target the open liquidity high.
@@ -636,17 +639,39 @@ const kpal=()=>PAL[((typeof P!='undefined'&&P.crt)||{}).style=='color'?'color':'
 function focusView(L){const n=D.length;if(!n)return;let from=n-120;if(L&&L.meta)from=L.meta.ref?Math.min(L.meta.ref.i0-6,n-90):L.meta.amd?L.meta.ocl.i-6:n-90;
  chart.timeScale().setVisibleLogicalRange({from:Math.max(-3,from,n-420),to:n+16})}
 
-let KZ=[];
+let KZ=[],RNG=[];
 function kzDraw(c,w,h){
- if(!KZ.length||!chart||!cs||!D||!D.length||!cur||(cur.id!='crt'&&cur.id!='crtm'))return;
- const ts=chart.timeScale(),last=D.length-1;
- c.font='600 10px system-ui,sans-serif';c.textBaseline='bottom';
+ if(!chart||!cs||!D||!D.length||!cur||(cur.id!='crt'&&cur.id!='crtm'))return;
+ const ts=chart.timeScale(),last=D.length-1,X=i=>ts.logicalToCoordinate(i),Y=v=>cs.priceToCoordinate(v),fp=v=>v==null?'-':(+v).toPrecision(6);
+ c.textBaseline='bottom';
  for(const z of KZ){
-  const x0=ts.logicalToCoordinate(z.i),x1=ts.logicalToCoordinate(last+2),yT=cs.priceToCoordinate(z.top),yB=cs.priceToCoordinate(z.bot);
+  const x0=X(z.i),x1=X(last+2),yT=Y(z.top),yB=Y(z.bot);
   if(x0==null||x1==null||yT==null||yB==null)continue;
   const y=Math.min(yT,yB),bh=Math.max(2,Math.abs(yB-yT));
   c.fillStyle='rgba(120,120,128,0.22)';c.fillRect(x0,y,x1-x0,bh);
-  c.fillStyle='#4a4a50';c.fillText(z.t,x0+4,y-2);
+  c.font='600 10px system-ui,sans-serif';c.fillStyle='#4a4a50';c.fillText(z.t,x0+4,y-2);
+ }
+ for(const q of RNG){
+  const r=q.r,sg=q.s,b=sg?sg.side=='BUY':null;
+  const x0=X(r.i0),x1=X(last+2),yH=Y(r.h),yL=Y(r.l),ym=Y((r.h+r.l)/2);
+  if(x0==null||x1==null||yH==null||yL==null)continue;
+  c.lineWidth=1;c.setLineDash([4,3]);c.strokeStyle='#14181f';
+  c.beginPath();c.moveTo(x0,yH);c.lineTo(x1,yH);c.stroke();
+  c.beginPath();c.moveTo(x0,yL);c.lineTo(x1,yL);c.stroke();
+  c.strokeStyle='#8b93a1';c.beginPath();c.moveTo(x0,ym);c.lineTo(x1,ym);c.stroke();
+  c.setLineDash([]);
+  c.font='600 10px system-ui,sans-serif';c.fillStyle='#14181f';
+  c.fillText('CRT H',x0+4,yH-3);c.fillText('CRT L',x0+4,yL+11);
+  if(sg){c.font='700 14px system-ui,sans-serif';c.fillStyle=b?'#0e8f7e':'#e5384f';c.fillText('✓',x0-14,ym)}
+  // small table in the corner (only this one setup)
+  const rows=sg?[['Model',sg.mdl||'-'],['Side',b?'BUY':'SELL'],['CRT H',fp(r.h)],['CRT L',fp(r.l)],['Entry',fp(sg.entry)],['SL',fp(sg.sl)],['TP1 50%',fp(sg.tp1)],['TP2 100%',fp(sg.tp2)],['Key level',sg.meta.kz?'touched':'-']]:[['Status','waiting'],['CRT H',fp(r.h)],['CRT L',fp(r.l)],['50%',fp((r.h+r.l)/2)]];
+  const bx=8,by=8,bw=176,rh=16,bh2=rh*rows.length+26;
+  c.fillStyle='rgba(255,255,255,0.95)';c.strokeStyle='#8b93a1';c.lineWidth=1;c.fillRect(bx,by,bw,bh2);c.strokeRect(bx,by,bw,bh2);
+  c.textBaseline='middle';c.font='700 11px system-ui,sans-serif';c.fillStyle='#14181f';c.fillText('CRT setup',bx+8,by+12);
+  c.strokeStyle='#d6d8de';rows.forEach((rw,k)=>{const yy=by+26+k*rh;c.beginPath();c.moveTo(bx,yy);c.lineTo(bx+bw,yy);c.stroke();
+    c.font='500 10px system-ui,sans-serif';c.fillStyle='#4a4a50';c.textAlign='left';c.fillText(rw[0],bx+8,yy+rh/2);
+    c.font='600 10px system-ui,sans-serif';c.fillStyle=(k==1)?(b?'#0e8f7e':'#e5384f'):'#14181f';c.textAlign='right';c.fillText(String(rw[1]),bx+bw-8,yy+rh/2)});
+  c.textAlign='left';c.textBaseline='bottom';
  }
 }
 function hbDraw(){
@@ -839,7 +864,7 @@ async function wlScan(i){const w=WLS[i]=WLS[i]||{};w.at=Date.now();w.tf=TFI;
 function wlDraw(){$('wlt').innerHTML='<tr><th>Pair</th><th>Last signal</th><th>Entry</th><th>Status</th><th>Checked</th></tr>'+wlList().map(i=>{const w=WLS[i]||{},L=w.L;
  return `<tr data-i="${i}" style="cursor:pointer"><td>${SYMS[i][0]}</td><td class="${L?L.side:''}">${w.err?'<span class="dn">'+esc(w.err)+'</span>':L?L.side+' · '+tm(w.d[L.i].time):'-'}</td><td>${L?f(L.entry):'-'}</td><td class="${L?cls(L.st):''}">${L?L.st:'-'}</td><td>${w.ck?tm(w.ck):'-'}</td></tr>`}).join('')}
 function wlTick(){if(wlBusy)return;const now=Date.now(),due=i=>{const w=WLS[i]||{};return w.tf!=TFI||now-(w.at||0)>(SYMS[i][3]=='Crypto'?60000:1200000)},
- i=wlList().find(i=>SYMS[i][3]=='Crypto'&&due(i))??wlList().find(i=>SYMS[i][3]!='Crypto'&&due(i)&&now-wlLastF>9000);
+ i=wlList().find(i=>SYMS[i][3]=='Crypto'&&due(i))??wlList().find(i=>SYMS[i][3]!='Crypto'&&due(i)&&now-wlLastF>30000);
  if(i==null)return;wlBusy=1;if(SYMS[i][3]!='Crypto')wlLastF=now;wlScan(i).finally(()=>{wlBusy=0})}
 $('wlt').onclick=e=>{const r=e.target.closest('tr[data-i]');if(!r)return;$('sym').value=r.dataset.i;$('sym').onchange({target:$('sym')})};
 $('wlb').textContent='Scanning: '+(wlOn?'on':'off');$('wlb').classList.toggle('on',!!wlOn);
