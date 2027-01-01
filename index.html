@@ -162,6 +162,17 @@ function m1step(st,i,d,ref,c2,up){const sg=up?1:-1,Hh=q=>up?d[q].high:-d[q].low,
  if(i>x.mi&&C(i)<x.ml)return{side:up?'SELL':'BUY',ml:sg*x.ml,mi:x.mi,oh:sg*x.oh.p,ohI:x.oh.i,tb:x.tb};   // a BODY closes beyond Model #1: entry (a wick is not enough)
  return null}
 function tapped(H,j,z){const o=H.findIndex(x=>x.i0==z.i);if(o<0)return false;for(let q=o+3;q<=j-2;q++)if(z.kind=='S'?H[q].h>=z.bot:H[q].l<=z.top)return true;return false}
+function touchedZones(H,j,dir){if(!dir||j<3||!H[j]||!H[j-1])return[];const f=H[j],ref=H[j-1],wick=dir=='buy'?f.l:f.h,tol=.05*(ref.h-ref.l);
+ return klZones(H,j,KLP).filter(z=>{const inside=wick>=z.bot-tol&&wick<=z.top+tol,side=dir=='buy'?z.top<=ref.h+tol:z.bot>=ref.l-tol;return inside&&side})}
+function crtRange(H){const last=H.length-1;if(last<2)return null;const mx=Math.max(...H.map(x=>x.cnt||0));
+ for(let k=last-1;k>=Math.max(0,last-12);k--){const R=H[k];if(!R||(R.cnt||0)<0.9*mx)continue;
+  const bd=Math.abs(R.c-R.o),wk=(R.h-R.l)-bd;if(wk>bd)continue;
+  let broken=false;for(let q=k+1;q<=last;q++){if(H[q].c>R.h||H[q].c<R.l){broken=true;break}}
+  const nx=H[k+1];
+  if(!broken&&k+1<last&&nx){const swUp=nx.h>R.h&&nx.c<=R.h&&nx.c>=R.l,swDn=nx.l<R.l&&nx.c>=R.l&&nx.c<=R.h;
+   if((swUp||swDn)&&!touchedZones(H,k+1,swUp?'sell':'buy').length)continue}
+  if(!broken)return R}
+ return null}
 function crtCalc(d,p){
  const n=d.length,S=[],M=[],LN=[],bs=n>1?d[1].time-d[0].time:300,hs=p.htfMin*60,mo=p.mOnly===true,gMin=1,gMax=mo?10:4;
  if(n<10||bs*4>hs)return{lines:[],sigs:S,marks:M,note:'The chart timeframe must be at most a quarter of the high timeframe'};
@@ -185,7 +196,7 @@ function crtCalc(d,p){
   for(const st of md=='3'?[B]:md=='2'?[A]:md=='multi'?(mo?[B,...RC]:[A,B,...RC]):[A,B]){   // 2-candle CRT: entry inside the sweep candle (A). 3-candle CRT: entry in the next candle (B)
   const m3=st===B||RC.includes(st);
   if(!st||!st.ref||st.done)continue;
-  const ref=st.ref,j2=st.j,c2=H[j2];
+  const ref=st.ref,j2=st.j,c2=H[j2];{const bd=Math.abs(ref.c-ref.o),wk=(ref.h-ref.l)-bd;if(wk>bd)continue}
   const raidD=st.lo<ref.l,raidU=st.hi>ref.h;
   if(raidD==raidU)continue;
   if((ref.c>=ref.o)===(c2.c>=c2.o))continue;   // candle 2 must be the opposite colour of candle 1
@@ -205,7 +216,7 @@ function crtCalc(d,p){
   if(!side)continue;
   const b=side=='BUY',rr=(b?tp-en:en-tp)/Math.abs(en-sl);
   if(!(rr>0)||rr<p.minRR)continue;
-  const ex=b?st.lo:st.hi,kz=klPick(H,j2,ref,b,ex,false,en,m3?c2.c:en,p.kTol);if(p.needKey!==false&&!kz)continue;
+  const ex=b?st.lo:st.hi,kz=klPick(H,j2,ref,b,ex,false,en,m3?c2.c:en,p.kTol);if(!kz||!touchedZones(H,j2,b?'buy':'sell').length)continue;
   {let bodyIn=false;for(const z of klZones(H,j2,KLP)){for(let q=j2;q<=cur;q++){const bt=Math.max(H[q].o,H[q].c),bb=Math.min(H[q].o,H[q].c);if(bt>z.bot&&bb<z.top){bodyIn=true;break}}if(bodyIn)break}if(bodyIn)continue}   // ANY key level (FVG, OB, RB, BB, OHP, OLP): if a candle body from the sweep up to the signal closed inside it, not a CRT. Wick-only touches are allowed
   const run=(b?ref.l-ex:ex-ref.h)/(ref.h-ref.l);if(p.maxRun>0&&run*100>p.maxRun)continue;   // big wick = move already exhausted: skip, wait for the next candle
   let soup='TWS',tq=-1;for(let q=c2.i0;q<=i;q++)if(b?d[q].close<ref.l:d[q].close>ref.h){soup='TBS';tq=q;break}
@@ -217,14 +228,33 @@ function crtCalc(d,p){
   if(M1)s.why='Reason: '+lab+' CRT 2nd candle entry. Candle 2 swept the '+lab+' candle 1 '+(b?'low':'high')+' into the key level, a body closed beyond the old '+(b?'low':'high')+' (TBS), then a body closed beyond Model #1. Stop beyond the sweep, TP1 at 50%, TP2 '+(b?'CRH':'CRL')+'.';
   s.meta={ref,lv,tp,rr,cs:c2.i0,bars:Math.round(hs/bs),kz,soup,run,m3,ts:[t0(j2-1),t0(j2),t0(j2)+hs],m1};
   if(tq>=0)M.push({i:tq,k:!b,t:'TBS'});
-  {const ed=Math.min(n-1,i+Math.max(4,Math.round(hs/bs)));const sp=(v,a)=>{const o=new Array(n).fill(null);for(let q=Math.max(0,a);q<=ed;q++)o[q]=v;return o};
-   LN.push({c:'#e5384f',n:'CRT H',v:sp(ref.h,ref.i0),short:true},{c:'#0e8f7e',n:'CRT L',v:sp(ref.l,ref.i0),short:true},{c:'#8b93a1',n:'50%',v:sp((ref.h+ref.l)/2,ref.i0),short:true},
-    {c:'#14181f',n:'Entry',v:sp(s.entry,i),short:true},{c:'#e5384f',n:'SL',v:sp(s.sl,i),short:true},{c:'#0e8f7e',n:'TP1 50%',v:sp(s.tp1,i),short:true},{c:'#0e8f7e',n:'TP2 100%',v:sp(s.tp2,i),short:true})}
   st.done=true;live.push(s);S.push(s)}}
  if(d===D)KZ=klZones(H,H.length,KLP).filter(z=>z.i!=null).sort((a,b)=>b.i-a.i).slice(0,6).map(z=>({t:z.t,top:z.top,bot:z.bot,i:z.i}));   // key level zones, drawn as light grey bands
-  if(d===D){RNG=[];const lastS=S[S.length-1],cand=H[H.length-2];
-   if(lastS&&lastS.meta&&lastS.meta.ref&&(!cand||lastS.meta.ref.i0>=cand.i0))RNG=[{r:lastS.meta.ref,s:lastS}];
-   else if(cand&&cand.cnt>=need)RNG=[{r:cand,s:null}]}   // latest CRT candle: a taken setup, or the newest completed candle (when the candle before was not valid)
+  if(d===D){RNG=[];const lastS=S[S.length-1],cand=crtRange(H);
+   if(lastS&&lastS.meta&&lastS.meta.ref&&(!cand||lastS.meta.ref.i0>=cand.i0))RNG=[{r:lastS.meta.ref,s:lastS,kzAll:touchedZones(H,H.findIndex(x=>x.i0===lastS.meta.cs),lastS.side=='BUY'?'buy':'sell')}];
+   else if(cand&&cand.cnt>=need&&H[H.indexOf(cand)+1]){const fi=H.indexOf(cand)+1,f=H[fi];
+    const sd=f.l<cand.l&&f.c>=cand.l&&f.c<=cand.h,su=f.h>cand.h&&f.c<=cand.h&&f.c>=cand.l;
+    const opp=(cand.c>=cand.o)!==(f.c>=f.o),swp=(sd||su)&&opp;
+    const kz=swp?klPick(H,fi,cand,sd,sd?f.l:f.h,false,f.c,f.c,p.kTol):null;
+    RNG=[{r:cand,s:null,st:{sweep:swp,key:!!kz,dir:swp?(sd?'buy':'sell'):null,ext:sd?f.l:f.h,i:f.i0,kzo:kz,kzAll:swp?touchedZones(H,fi,sd?'buy':'sell'):[],ohpV:H.length>2?(sd?H[H.length-3].l:H[H.length-3].h):null,ohpI:H.length-3}}]}}   // latest CRT candle: a taken setup, or the newest completed candle (when the candle before was not valid)
+ if(d===D&&RNG.length){const q=RNG[0],r=q.r,sg=q.s,st=q.st||{};
+  const dir=sg?(sg.side=='BUY'?'buy':'sell'):st.dir;
+  const sp=(v,a)=>{const o=new Array(n).fill(null);for(let k=Math.max(0,a);k<n;k++)o[k]=v;return o};
+  LN.push({c:'#e5384f',n:'CRT H',v:sp(r.h,r.i0),short:true},{c:'#0e8f7e',n:'CRT L',v:sp(r.l,r.i0),short:true});
+  let si=-1,ext=null;
+  if(sg&&sg.meta&&sg.meta.cs!=null){si=sg.meta.cs;let e=dir=='buy'?Infinity:-Infinity;for(let k=si;k<=sg.i;k++)e=dir=='buy'?Math.min(e,d[k].low):Math.max(e,d[k].high);ext=e}
+  else if(st.i!=null&&st.i>=0){si=st.i;ext=st.ext}
+  if(dir&&ext!=null&&si>=0){
+   LN.push({c:'#e5384f',n:'SWEEP',v:sp(ext,si),short:true},{c:'#0e8f7e',n:'TARGET',v:sp(dir=='buy'?r.h:r.l,si),short:true});
+   M.push({i:si,k:dir!='buy',t:'SWEEP'});
+   if(st.key||(sg&&sg.meta&&sg.meta.kz))M.push({i:si,k:dir!='buy',t:'KEY'});
+   if(sg&&sg.i!=null){
+    let ti=-1;for(let k=si;k<=sg.i;k++){if(dir=='buy'?d[k].close<r.l:d[k].close>r.h){ti=k;break}}
+    if(ti>=0){const cl=d[ti].close;
+     LN.push({c:'#e5384f',n:'Model #1',v:(()=>{const o=new Array(n).fill(null);for(let k=ti;k<Math.min(n,sg.i+3);k++)o[k]=cl;return o})(),short:true});
+     M.push({i:ti,k:dir!='buy',t:'TBS body-close'})}
+    M.push({i:sg.i,k:dir!='buy',t:'✓ later candle confirm'})}}
+ }
  return{lines:LN,sigs:S,marks:M}}
 // AMD (accumulation, manipulation, distribution): open liquidity high -> fast drop with imbalance -> sweep of the low liquidity (OCL)
 // -> MSS (close above the last lower high) -> entry at the broken level (SBR), stop under QML, target the open liquidity high.
@@ -539,7 +569,7 @@ function hpDraw(L){const cv=$('hp'),w=Math.max(220,cv.parentNode.clientWidth),h=
  if(!L||!L.meta){
   const HB=htfBuild(D,pr),V=HB.slice(-14),N=V.length;
   if(!N){T(lab+' CRT',14,22,'#14181f',15,'left',700);T('Waiting for data',14,44,'#6b6b70',12);return}
-  const cand=HB.length>1?HB[HB.length-2]:null,x0=12,x1=w-86,sl=(x1-x0)/N,bw=Math.min(34,sl*.6),off=HB.length-N,X=q=>x0+(q-off+.5)*sl;
+  const cand=crtRange(HB),x0=12,x1=w-86,sl=(x1-x0)/N,bw=Math.min(34,sl*.6),off=HB.length-N,X=q=>x0+(q-off+.5)*sl;
   let lo=Math.min(...V.map(v=>v.l)),hi=Math.max(...V.map(v=>v.h));const pd=(hi-lo)*.1||1;lo-=pd;hi+=pd;
   const Y=v=>64+(hi-v)/(hi-lo)*(h-64-18),hl=(xa,xb,y,col,wd)=>{c.beginPath();c.strokeStyle=col;c.lineWidth=wd;c.moveTo(xa,y);c.lineTo(xb,y);c.stroke()};
   T(lab+' CRT · waiting for a setup',14,20,'#14181f',15,'left',700);
@@ -547,6 +577,11 @@ function hpDraw(L){const cv=$('hp'),w=Math.max(220,cv.parentNode.clientWidth),h=
   if(cand&&cand.i0!=null){const xr=X(HB.indexOf(cand))-bw/2;hl(xr,x1+4,Y(cand.h),'#555',1);hl(xr,x1+4,Y(cand.l),'#555',1);T('CRT High',x1+8,Y(cand.h)+2,'#555',11,'left',500);T('CRT Low',x1+8,Y(cand.l)+2,'#555',11,'left',500)}
   V.forEach((v,q)=>{const x=X(off+q),up=v.c>=v.o;c.strokeStyle='#111';c.lineWidth=2;c.beginPath();c.moveTo(x,Y(v.h));c.lineTo(x,Y(v.l));c.stroke();
     const yt=Y(Math.max(v.o,v.c)),yb=Y(Math.min(v.o,v.c)),hh=Math.max(2,yb-yt);c.fillStyle=up?'#fff':'#111';c.fillRect(x-bw/2,yt,bw,hh);if(up)c.strokeRect(x-bw/2,yt,bw,hh)});
+  const rq=(typeof RNG!=='undefined'&&RNG.length)?RNG[0]:null;
+  if(rq&&rq.st&&rq.st.sweep){const ci=rq.s?HB.indexOf(rq.r):(cand?HB.indexOf(cand):-1),si2=ci+1;
+   [[ci,'1'],[si2,'2']].forEach(([q,n])=>{if(q<0)return;const x=X(q),y=Y(HB[q].h)-16;c.fillStyle=kpal().num;c.beginPath();c.arc(x,y,9,0,7);c.fill();T(n,x,y+1,'#fff',11,'center',700)});
+   T(rq.st.dir=='buy'?'BUY ▲':'SELL ▼',X(si2),rq.st.dir=='buy'?Y(HB[si2].l)+16:Y(HB[si2].h)-34,rq.st.dir=='buy'?kpal().buy:kpal().sell,12,'center',700)}
+  if(rq&&rq.st&&rq.st.kzAll){for(const z of rq.st.kzAll){const yT=Y(z.top),yB=Y(z.bot);if(yT==null||yB==null)continue;const y0=Math.min(yT,yB),bh=Math.max(2,Math.abs(yB-yT));c.fillStyle='rgba(120,120,128,0.30)';c.fillRect(x0,y0,x1-x0,bh);c.strokeStyle='#14181f';c.lineWidth=1.2;c.beginPath();c.moveTo(x0,yT);c.lineTo(x1,yT);c.stroke();T(z.t,x1-4,y0-4,'#14181f',11,'right',700)}}
   return}
  const m=L.meta,k=m.kz,b=L.side=='BUY',HB=htfBuild(D,pr),j=HB.findIndex(x=>x.i0==m.cs),r=HB.findIndex(x=>x.i0==m.ref.i0);if(j<0||r<0)return;
  const ki=k?HB.findIndex(x=>x.i0==k.i):-1,e=Math.min(HB.length-1,j+3);let a=Math.max(0,Math.min(r-2,ki>=0?ki-1:r-2));if(e-a+1>14)a=e-13;
@@ -663,10 +698,19 @@ function kzDraw(c,w,h){
   c.fillStyle='rgba(100,100,110,0.40)';c.fillRect(x0,y,x1-x0,bh);
   c.font='600 10px system-ui,sans-serif';c.fillStyle='#4a4a50';c.fillText(z.t,x0+4,y-2);
  }
+  for(const q of RNG){const all=q.kzAll||(q.st&&q.st.kzAll)||[];
+  for(const z of all){const x0=X(z.i!=null?z.i:q.r.i0),x1=X(last+2),yT=Y(z.top),yB=Y(z.bot);if(x0==null||x1==null||yT==null||yB==null)continue;
+   const y=Math.min(yT,yB),bh=Math.max(2,Math.abs(yB-yT));
+   c.fillStyle='rgba(120,120,128,0.30)';c.fillRect(x0,y,x1-x0,bh);
+   c.strokeStyle='#14181f';c.lineWidth=1.2;c.beginPath();c.moveTo(x0,yT);c.lineTo(x1,yT);c.stroke();
+   if(Math.abs(yB-yT)>2){c.beginPath();c.moveTo(x0,yB);c.lineTo(x1,yB);c.stroke()}
+   c.font='700 11px system-ui,sans-serif';c.fillStyle='#14181f';c.fillText(z.t,x0+4,y-3)}
+  }
  for(const q of RNG){
   const r=q.r,sg=q.s,b=sg?sg.side=='BUY':null;
   const x0=X(r.i0),x1=X(last+2),yH=Y(r.h),yL=Y(r.l),ym=Y((r.h+r.l)/2);
   if(x0==null||x1==null||yH==null||yL==null)continue;
+  if(!sg){const xa=X(r.i0),xb=X(r.i0+(r.cnt||1)),ya=Y(r.h),yb=Y(r.l);if(xa!=null&&xb!=null&&ya!=null&&yb!=null){c.fillStyle='rgba(120,120,128,0.14)';c.fillRect(xa,Math.min(ya,yb),xb-xa,Math.abs(yb-ya))}}
   c.lineWidth=1;c.setLineDash([4,3]);c.strokeStyle='#14181f';
   c.beginPath();c.moveTo(x0,yH);c.lineTo(x1,yH);c.stroke();
   c.beginPath();c.moveTo(x0,yL);c.lineTo(x1,yL);c.stroke();
@@ -675,9 +719,43 @@ function kzDraw(c,w,h){
   c.font='600 10px system-ui,sans-serif';c.fillStyle='#14181f';
   c.fillText('CRT H',x0+4,yH-3);c.fillText('CRT L',x0+4,yL+11);
   if(sg){c.font='700 14px system-ui,sans-serif';c.fillStyle=b?'#0e8f7e':'#e5384f';c.fillText('✓',x0-14,ym)}
+  if(sg&&sg.entry!=null&&sg.sl!=null&&sg.tp2!=null){const ex=X(sg.i),ex1=X(last+2),ye=Y(sg.entry),ys=Y(sg.sl),yt=Y(sg.tp2),yt1=sg.tp1!=null?Y(sg.tp1):null;
+   if(ex!=null&&ex1!=null&&ye!=null&&ys!=null&&yt!=null){
+    c.fillStyle='rgba(229,56,79,0.18)';c.fillRect(ex,Math.min(ye,ys),ex1-ex,Math.abs(ys-ye));
+    c.fillStyle='rgba(14,143,126,0.18)';c.fillRect(ex,Math.min(ye,yt),ex1-ex,Math.abs(yt-ye));
+    c.lineWidth=1.5;c.setLineDash([]);
+    c.strokeStyle='#14181f';c.beginPath();c.moveTo(ex,ye);c.lineTo(ex1,ye);c.stroke();
+    c.strokeStyle='#e5384f';c.beginPath();c.moveTo(ex,ys);c.lineTo(ex1,ys);c.stroke();
+    c.strokeStyle='#0e8f7e';c.beginPath();c.moveTo(ex,yt);c.lineTo(ex1,yt);c.stroke();
+    if(yt1!=null){c.setLineDash([4,3]);c.beginPath();c.moveTo(ex,yt1);c.lineTo(ex1,yt1);c.stroke();c.setLineDash([])}
+    c.font='700 11px system-ui,sans-serif';c.textBaseline='middle';
+    c.fillStyle='#e5384f';c.fillText('SL',ex1-20,ys);
+    c.fillStyle='#14181f';c.fillText('Entry',ex1-40,ye);
+    c.fillStyle='#0e8f7e';c.fillText('TP2',ex1-22,yt);
+    if(yt1!=null)c.fillText('TP1',ex1-22,yt1);
+    c.textBaseline='bottom';
+   }
+  }
+  if(!sg&&q.st&&q.st.sweep&&q.st.dir&&q.st.ext!=null){
+   const ex=X(q.st.i),ex1=X(last+2),ye=Y(q.st.ext),yr=Y(q.st.dir=='buy'?r.l:r.h),ytg=Y(q.st.dir=='buy'?r.h:r.l);
+   if(ex!=null&&ex1!=null&&ye!=null&&yr!=null&&ytg!=null){
+    c.fillStyle='rgba(229,56,79,0.18)';c.fillRect(ex,Math.min(ye,yr),ex1-ex,Math.abs(yr-ye));
+    c.fillStyle='rgba(14,143,126,0.18)';c.fillRect(ex,Math.min(ytg,yr),ex1-ex,Math.abs(ytg-yr));
+    c.lineWidth=1.5;c.setLineDash([]);
+    c.strokeStyle='#e5384f';c.beginPath();c.moveTo(ex,ye);c.lineTo(ex1,ye);c.stroke();
+    c.strokeStyle='#0e8f7e';c.beginPath();c.moveTo(ex,ytg);c.lineTo(ex1,ytg);c.stroke();
+    c.font='700 11px system-ui,sans-serif';c.textBaseline='middle';c.textAlign='left';
+    c.fillStyle='#e5384f';c.fillText('SL',ex1-20,ye);
+    c.fillStyle='#0e8f7e';c.fillText('TARGET',ex1-50,ytg);
+    c.textAlign='center';c.textBaseline='bottom';
+    c.fillStyle=q.st.dir=='buy'?'#0e8f7e':'#e5384f';
+    c.fillText(q.st.dir=='buy'?'BUY ▲':'SELL ▼',ex,q.st.dir=='buy'?ye+16:ye-8);
+    c.textAlign='left';
+   }
+  }
   // small table in the corner (only this one setup)
-  const ok=v=>v?'✓':'-';
-  const rows=[['CRT CANDLE',ok(true)],['SWEEP',ok(!!sg)],['KEY',ok(!!(sg&&sg.meta.kz))],['MODEL#',ok(!!(sg&&sg.mdl))],['ENTRY',ok(!!sg)]];
+  const ok=v=>v?'✓':'-',st=q.st||{};
+  const rows=[['CRT CANDLE',ok(true)],['SWEEP',ok(sg?true:!!st.sweep)],['KEY',ok(sg?!!sg.meta.kz:!!st.key)],['MODEL#',ok(sg?!!sg.mdl:!!st.sweep)]];
   const bx=8,by=8,bw=176,rh=16,bh2=rh*rows.length+26;
   c.fillStyle='rgba(255,255,255,0.95)';c.strokeStyle='#8b93a1';c.lineWidth=1;c.fillRect(bx,by,bw,bh2);c.strokeRect(bx,by,bw,bh2);
   c.textBaseline='middle';c.font='700 11px system-ui,sans-serif';c.fillStyle='#14181f';c.fillText('CRT setup',bx+8,by+12);
@@ -686,6 +764,13 @@ function kzDraw(c,w,h){
     c.font='600 10px system-ui,sans-serif';c.fillStyle=rw[1]=='✓'?'#0e8f7e':'#e5384f';c.textAlign='right';c.fillText(String(rw[1]),bx+bw-8,yy+rh/2)});
   c.textAlign='left';c.textBaseline='bottom';
  }
+ if(!RNG.length){const bx=8,by=8,bw=176,rh=16,rws=[['CRT CANDLE','-'],['SWEEP','-'],['KEY','-'],['MODEL#','-']],bh2=rh*rws.length+26;
+  c.fillStyle='rgba(255,255,255,0.95)';c.strokeStyle='#8b93a1';c.lineWidth=1;c.fillRect(bx,by,bw,bh2);c.strokeRect(bx,by,bw,bh2);
+  c.textBaseline='middle';c.font='700 11px system-ui,sans-serif';c.fillStyle='#14181f';c.fillText('CRT setup',bx+8,by+12);
+  c.strokeStyle='#d6d8de';rws.forEach((rw,k)=>{const yy=by+26+k*rh;c.beginPath();c.moveTo(bx,yy);c.lineTo(bx+bw,yy);c.stroke();
+   c.font='500 10px system-ui,sans-serif';c.fillStyle='#4a4a50';c.textAlign='left';c.fillText(rw[0],bx+8,yy+rh/2);
+   c.font='600 10px system-ui,sans-serif';c.fillStyle='#e5384f';c.textAlign='right';c.fillText(rw[1],bx+bw-8,yy+rh/2)});
+  c.textAlign='left';c.textBaseline='bottom'}
 }
 function hbDraw(){
  const cv=$('hbx');if(!cv||!chart||!cs||!D||!D.length)return;
