@@ -375,7 +375,7 @@ function crtCkCalc(d,p){
    if(p.bulk>0){let sm=0,k=0;for(let q=i-10;q<i;q++)if(q>=0){sm+=Math.abs(d[q].close-d[q].open);k++}if(Math.abs(c.close-c.open)<p.bulk*sm/Math.max(k,1)){if(!st.fl.bk){st.fl.bk=1;rj('entry candle not thick')}continue}}
    if(p.before50!==false&&(b?en>=mid:en<=mid)){if(!st.fl.m){st.fl.m=1;rj('entry past the 50% level')}continue}   // rule 6
    const ex=b?st.lo:st.hi,kz=klPick3(H,j2,ref,b,ex,p.freshKL===true,en,m3?c2.c:en,p.kTol,p.kOver);
-   if(p.needKey!==false&&!kz){if(!st.fl.k){st.fl.k=1;rj('no 4H key level')}continue}                                       // rule 3
+   if(!kz||!touchedZones(H,j2,b?'buy':'sell').length){if(!st.fl.k){st.fl.k=1;rj('no 4H key level touched by the sweep wick')}continue}                                       // rule 3
    let sl=p.slMode=='pct'?en*(b?1-p.slPct/100:1+p.slPct/100):(b?st.lo*(1-p.slBuf/100):st.hi*(1+p.slBuf/100));            // rule 7: stop beyond the sweep
    if(p.slMode=='zone'&&kz)sl=b?Math.min(kz.bot,st.lo)*(1-p.slBuf/100):Math.max(kz.top,st.hi)*(1+p.slBuf/100);
    const tp=b?ref.h:ref.l,rr=(b?tp-en:en-tp)/Math.abs(en-sl);
@@ -580,7 +580,7 @@ function hpDraw(L){const cv=$('hp'),w=Math.max(220,cv.parentNode.clientWidth),h=
   const rq=(typeof RNG!=='undefined'&&RNG.length)?RNG[0]:null;
   if(rq&&rq.st&&rq.st.sweep){const ci=rq.s?HB.indexOf(rq.r):(cand?HB.indexOf(cand):-1),si2=ci+1;
    [[ci,'1'],[si2,'2']].forEach(([q,n])=>{if(q<0)return;const x=X(q),y=Y(HB[q].h)-16;c.fillStyle=kpal().num;c.beginPath();c.arc(x,y,9,0,7);c.fill();T(n,x,y+1,'#fff',11,'center',700)});
-   T(rq.st.dir=='buy'?'BUY ▲':'SELL ▼',X(si2),rq.st.dir=='buy'?Y(HB[si2].l)+16:Y(HB[si2].h)-34,rq.st.dir=='buy'?kpal().buy:kpal().sell,12,'center',700)}
+   if(rq.st.key)T(rq.st.dir=='buy'?'BUY ▲':'SELL ▼',X(si2),rq.st.dir=='buy'?Y(HB[si2].l)+16:Y(HB[si2].h)-34,rq.st.dir=='buy'?kpal().buy:kpal().sell,12,'center',700)}
   if(rq&&rq.st&&rq.st.kzAll){for(const z of rq.st.kzAll){const yT=Y(z.top),yB=Y(z.bot);if(yT==null||yB==null)continue;const y0=Math.min(yT,yB),bh=Math.max(2,Math.abs(yB-yT));c.fillStyle='rgba(120,120,128,0.30)';c.fillRect(x0,y0,x1-x0,bh);c.strokeStyle='#14181f';c.lineWidth=1.2;c.beginPath();c.moveTo(x0,yT);c.lineTo(x1,yT);c.stroke();T(z.t,x1-4,y0-4,'#14181f',11,'right',700)}}
   return}
  const m=L.meta,k=m.kz,b=L.side=='BUY',HB=htfBuild(D,pr),j=HB.findIndex(x=>x.i0==m.cs),r=HB.findIndex(x=>x.i0==m.ref.i0);if(j<0||r<0)return;
@@ -736,7 +736,7 @@ function kzDraw(c,w,h){
     c.textBaseline='bottom';
    }
   }
-  if(!sg&&q.st&&q.st.sweep&&q.st.dir&&q.st.ext!=null){
+  if(!sg&&q.st&&q.st.sweep&&q.st.key&&q.st.dir&&q.st.ext!=null){
    const ex=X(q.st.i),ex1=X(last+2),ye=Y(q.st.ext),yr=Y(q.st.dir=='buy'?r.l:r.h),ytg=Y(q.st.dir=='buy'?r.h:r.l);
    if(ex!=null&&ex1!=null&&ye!=null&&yr!=null&&ytg!=null){
     c.fillStyle='rgba(229,56,79,0.18)';c.fillRect(ex,Math.min(ye,yr),ex1-ex,Math.abs(yr-ye));
